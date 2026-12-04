@@ -24,23 +24,30 @@ class DefaultSegmentedButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return SegmentedButton<T>(
       showSelectedIcon: false,
       selected: {selected},
       onSelectionChanged: (set) => onChanged(set.first),
-      style: const ButtonStyle().copyWith(
+      style: ButtonStyle(
         visualDensity: VisualDensity.standard,
-        foregroundColor: WidgetStatePropertyAll(
-          Theme.of(context).iconTheme.color,
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.primary.withValues(alpha: 0.16)
+              : scheme.surfaceContainerHigh,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
         ),
         padding: const WidgetStatePropertyAll(EdgeInsets.all(12)),
         side: WidgetStatePropertyAll(
-          BorderSide(
-            color: Theme.of(context).colorScheme.secondaryContainer,
-          ),
+          BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
         ),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),
       segments: segments
@@ -51,7 +58,6 @@ class DefaultSegmentedButton<T> extends StatelessWidget {
                       selected == e.value && e.filledIcon != null
                           ? e.filledIcon
                           : e.icon,
-                      color: Theme.of(context).iconTheme.color,
                     )
                   : null,
               label: e.label != null ? Text(e.label!) : null,

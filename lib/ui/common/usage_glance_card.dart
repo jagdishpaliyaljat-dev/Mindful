@@ -9,6 +9,7 @@
  */
 
 import 'package:flutter/material.dart';
+import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/core/enums/item_position.dart';
 import 'package:mindful/core/extensions/ext_num.dart';
 import 'package:mindful/core/utils/widget_utils.dart';
@@ -38,14 +39,28 @@ class UsageGlanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final mini = icon == null;
 
+    final gradient = isPrimary
+        ? (position == ItemPosition.topRight
+            ? AppTheme.hotGradient
+            : AppTheme.primaryGradient)
+        : null;
+
+    final glowColor = position == ItemPosition.topRight
+        ? AppTheme.pink
+        : AppTheme.violet;
+
     return RoundedContainer(
-      circularRadius: 6,
+      circularRadius: 28,
       borderRadius: getBorderRadiusFromPosition(position),
-      padding: const EdgeInsets.all(16),
-      color:
-          isPrimary ? Theme.of(context).colorScheme.secondaryContainer : null,
+      padding: const EdgeInsets.all(18),
+      gradient: gradient,
+      borderColor: isPrimary
+          ? Colors.white.withValues(alpha: 0.16)
+          : Colors.white.withValues(alpha: 0.08),
+      boxShadow: isPrimary ? AppTheme.glow(glowColor, opacity: 0.30) : null,
       onPressed: onTap,
       child: Stack(
         children: [
@@ -54,20 +69,47 @@ class UsageGlanceCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!mini) Icon(icon),
+              if (!mini)
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: isPrimary
+                        ? Colors.white.withValues(alpha: 0.18)
+                        : scheme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: isPrimary
+                          ? Colors.white.withValues(alpha: 0.20)
+                          : scheme.primary.withValues(alpha: 0.16),
+                    ),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: isPrimary ? Colors.white : scheme.primary,
+                  ),
+                ),
               mini ? 0.vBox : 14.vBox,
               StyledText(
                 title,
-                fontSize: 12,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.2,
+                color: isPrimary
+                    ? Colors.white.withValues(alpha: 0.78)
+                    : scheme.onSurfaceVariant,
               ),
               Skeleton.leaf(
                 child: FittedBox(
                   child: StyledText(
                     info.isEmpty ? " " : info,
-                    fontSize: 24,
+                    fontSize: 26,
                     maxLines: 1,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.8,
                     overflow: TextOverflow.ellipsis,
+                    color: isPrimary ? Colors.white : scheme.onSurface,
                   ),
                 ),
               ),
@@ -77,8 +119,27 @@ class UsageGlanceCard extends StatelessWidget {
           /// Badge
           Align(
             alignment: Alignment.topRight,
-            child: badge ?? 0.hBox,
-          )
+            child: badge == null
+                ? 0.hBox
+                : Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isPrimary
+                          ? Colors.white.withValues(alpha: 0.92)
+                          : scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isPrimary
+                            ? Colors.white
+                            : scheme.outlineVariant,
+                      ),
+                    ),
+                    child: badge,
+                  ),
+          ),
         ],
       ),
     );

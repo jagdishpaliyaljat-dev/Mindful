@@ -9,6 +9,7 @@
  */
 
 import 'package:flutter/material.dart';
+import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/core/extensions/ext_num.dart';
 import 'package:mindful/core/extensions/ext_widget.dart';
 import 'package:mindful/config/app_constants.dart';
@@ -47,18 +48,47 @@ class SliverPrimaryActionContainer extends StatelessWidget {
       child: SliverVisibility(
         visible: isVisible,
         sliver: RoundedContainer(
-          borderRadius: radius ?? BorderRadius.circular(24),
-          color: Theme.of(context).colorScheme.secondaryContainer,
-          padding: const EdgeInsets.all(16),
+          borderRadius: radius ?? BorderRadius.circular(AppTheme.radiusLg),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Theme.of(context).colorScheme.primary.withValues(alpha: 0.24),
+              Theme.of(context).colorScheme.secondary.withValues(alpha: 0.14),
+            ],
+          ),
+          borderColor: Theme.of(context)
+              .colorScheme
+              .primary
+              .withValues(alpha: 0.28),
+          boxShadow: AppTheme.glow(
+            Theme.of(context).colorScheme.primary,
+            opacity: 0.22,
+          ),
+          padding: const EdgeInsets.all(18),
           margin: margin,
           child: SingleChildScrollView(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon),
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
 
-                6.vBox,
+                12.vBox,
 
                 /// title
                 StyledText(

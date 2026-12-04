@@ -15,6 +15,7 @@ import 'package:mindful/config/app_constants.dart';
 import 'package:mindful/config/navigation/app_routes.dart';
 import 'package:mindful/core/extensions/ext_build_context.dart';
 import 'package:mindful/core/extensions/ext_num.dart';
+import 'package:mindful/ui/common/app_background.dart';
 import 'package:mindful/ui/common/styled_text.dart';
 import 'package:mindful/ui/controllers/tab_controller_provider.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -113,10 +114,11 @@ class _ScaffoldShellState extends State<ScaffoldShell>
       extendBody: true,
       extendBodyBehindAppBar: true,
       bottomNavigationBar: _haveMultiTabs ? _bottomNavBar() : null,
-      body: TabBarView(
-        controller: _tabController,
-        physics: const BouncingScrollPhysics(),
-        children: List.generate(
+      body: AppBackground(
+        child: TabBarView(
+          controller: _tabController,
+          physics: const BouncingScrollPhysics(),
+          children: List.generate(
           widget.items.length,
           (i) => NotificationListener<ScrollNotification>(
             onNotification: (notification) {
@@ -162,6 +164,7 @@ class _ScaffoldShellState extends State<ScaffoldShell>
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -182,8 +185,8 @@ class _ScaffoldShellState extends State<ScaffoldShell>
 
         // Interpolate the color for the AppBar
         final appBarColor = Color.lerp(
-          Theme.of(context).colorScheme.surface,
-          Theme.of(context).colorScheme.secondaryContainer,
+          Theme.of(context).colorScheme.surface.withValues(alpha: 0),
+          Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
           percentage,
         );
 
@@ -197,10 +200,14 @@ class _ScaffoldShellState extends State<ScaffoldShell>
           stretch: true,
           primary: true,
           backgroundColor: _haveMultiTabs
-              ? Theme.of(context).colorScheme.surface
+              ? (innerBoxIsScrolled
+                  ? Theme.of(context)
+                      .colorScheme
+                      .surface
+                      .withValues(alpha: 0.92)
+                  : Colors.transparent)
               : appBarColor,
-          surfaceTintColor:
-              _haveMultiTabs ? Theme.of(context).colorScheme.surfaceTint : null,
+          surfaceTintColor: Colors.transparent,
           automaticallyImplyLeading: false,
           actions: [
             ...navItem.actions ?? [],
@@ -233,40 +240,68 @@ class _ScaffoldShellState extends State<ScaffoldShell>
   }
 
   Widget _bottomNavBar() {
+    final scheme = Theme.of(context).colorScheme;
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+
     return ValueListenableBuilder<bool>(
       valueListenable: _isBottomNavVisible,
       builder: (context, isVisible, child) => AnimatedContainer(
-        height: isVisible ? (80 + MediaQuery.of(context).padding.bottom) : 0,
+        height: isVisible ? (82 + bottomInset) : 0,
         duration: 300.ms,
         curve: isVisible ? Curves.easeOut : Curves.easeOut.flipped,
         alignment: Alignment.bottomCenter,
         child: SingleChildScrollView(child: child),
       ),
-      child: NavigationBar(
-        selectedIndex: _selectedTabIndex,
-        animationDuration: AppConstants.defaultAnimDuration,
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-        onDestinationSelected: (index) => _tabController.animateTo(
-          index,
-          duration: AppConstants.defaultAnimDuration,
-          curve: AppConstants.defaultCurve,
-        ),
-        destinations: widget.items.map((e) {
-          final title = e.titleText!;
-          final trimmedTitle =
-              title.length >= 14 ? "${title.substring(0, 9)}..." : title;
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + bottomInset),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.08),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: scheme.primary.withValues(alpha: 0.18),
+                blurRadius: 32,
+                spreadRadius: -8,
+                offset: const Offset(0, 14),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: NavigationBar(
+              selectedIndex: _selectedTabIndex,
+              animationDuration: AppConstants.defaultAnimDuration,
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              onDestinationSelected: (index) => _tabController.animateTo(
+                index,
+                duration: AppConstants.defaultAnimDuration,
+                curve: AppConstants.defaultCurve,
+              ),
+              destinations: widget.items.map((e) {
+                final title = e.titleText!;
+                final trimmedTitle =
+                    title.length >= 14 ? "${title.substring(0, 9)}..." : title;
 
-          return NavigationDestination(
-            label: trimmedTitle,
-            icon: Icon(e.icon),
-            selectedIcon: Icon(e.filledIcon).animate().scale(
-                  begin: const Offset(0.5, 0.5),
-                  end: const Offset(1.05, 1.05),
-                  curve: Curves.elasticOut,
-                  duration: 1.seconds,
-                ),
-          );
-        }).toList(),
+                return NavigationDestination(
+                  label: trimmedTitle,
+                  icon: Icon(e.icon),
+                  selectedIcon: Icon(e.filledIcon).animate().scale(
+                        begin: const Offset(0.5, 0.5),
+                        end: const Offset(1.05, 1.05),
+                        curve: Curves.elasticOut,
+                        duration: 1.seconds,
+                      ),
+                );
+              }).toList(),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -285,9 +320,10 @@ class AppBarTitle extends StatelessWidget {
     return Skeleton.leaf(
       child: StyledText(
         titleText.isEmpty ? "Title" : titleText,
-        fontSize: 24,
+        fontSize: 26,
         maxLines: 2,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.6,
         overflow: TextOverflow.ellipsis,
       ),
     );

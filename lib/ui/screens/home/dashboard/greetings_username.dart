@@ -45,8 +45,11 @@ class GreetingsUsername extends ConsumerWidget {
       children: [
         StyledText(
           "👋 ${context.locale.welcome_greetings}",
-          fontSize: 8,
-          height: 1,
+          fontSize: 12,
+          height: 1.1,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.2,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
 
         /// User name
@@ -61,8 +64,9 @@ class GreetingsUsername extends ConsumerWidget {
             splashColor: Theme.of(context).colorScheme.surfaceContainerLow,
             child: StyledText(
               username,
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.8,
             ),
           ),
         ),

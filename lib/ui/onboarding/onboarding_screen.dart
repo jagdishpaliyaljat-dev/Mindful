@@ -20,6 +20,7 @@ import 'package:mindful/config/app_constants.dart';
 import 'package:mindful/models/permissions_model.dart';
 import 'package:mindful/providers/system/mindful_settings_provider.dart';
 import 'package:mindful/providers/system/permissions_provider.dart';
+import 'package:mindful/ui/common/app_background.dart';
 import 'package:mindful/ui/onboarding/onboarding_page.dart';
 import 'package:mindful/ui/onboarding/permission_page.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
@@ -133,10 +134,12 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
     return PopScope(
       onPopInvokedWithResult: (didPop, _) => SystemNavigator.pop(),
       child: Scaffold(
-        body: Stack(
-          children: [
-            /// Onboarding Page
-            PageView.builder(
+        backgroundColor: Colors.transparent,
+        body: AppBackground(
+          child: Stack(
+            children: [
+              /// Onboarding Page
+              PageView.builder(
               controller: _controller,
               physics: const BouncingScrollPhysics(),
               itemCount: _pages.length,
@@ -240,6 +243,7 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
               ),
             )
           ],
+        ),
         ),
       ),
     );

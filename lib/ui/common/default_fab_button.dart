@@ -11,6 +11,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:mindful/config/app_constants.dart';
+import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/ui/transitions/default_hero.dart';
 
 class DefaultFabButton extends StatelessWidget {
@@ -26,19 +27,36 @@ class DefaultFabButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
+
   @override
   Widget build(BuildContext context) {
     return DefaultHero(
       tag: heroTag ?? "defaultScaffoldFabButton",
-      child: FilledButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon),
-        label: Text(label),
-        style: const ButtonStyle().copyWith(
-          elevation: WidgetStatePropertyAll(5),
-          padding: const WidgetStatePropertyAll(EdgeInsets.all(16)),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: AppTheme.primaryGradient,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: AppTheme.glow(AppTheme.violet, opacity: 0.38),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: FilledButton.icon(
+            onPressed: onPressed,
+            icon: Icon(icon, size: 20),
+            label: Text(label),
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              foregroundColor: Colors.white,
+              shadowColor: Colors.transparent,
+              elevation: 0,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+              textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
+                  ),
+              shape: const StadiumBorder(),
+            ),
           ),
         ),
       ),

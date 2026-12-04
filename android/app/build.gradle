@@ -26,7 +26,6 @@ android {
 
     namespace "com.mindful.android"
     compileSdkVersion flutter.compileSdkVersion
-    ndkVersion '27.0.12077973'
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -61,9 +60,6 @@ android {
 
     buildTypes {
         release {
-            ndk {
-                debugSymbolLevel 'full'
-            }
             resValue "string", "app_name", "Mindful"
             signingConfig signingConfigs.release
 
@@ -94,6 +90,7 @@ android {
     }
     buildFeatures {
         viewBinding true
+        resValues true
     }
 }
 

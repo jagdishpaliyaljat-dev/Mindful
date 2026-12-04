@@ -63,7 +63,7 @@ class DefaultListTile extends StatelessWidget {
       margin: margin ?? const EdgeInsets.only(top: 4),
       borderRadius: getBorderRadiusFromPosition(position ?? ItemPosition.none),
       color:
-          isPrimary ? Theme.of(context).colorScheme.secondaryContainer : color,
+          isPrimary ? Theme.of(context).colorScheme.primaryContainer : color,
       onPressed: enabled ? onPressed : null,
       child: Row(
         mainAxisSize: MainAxisSize.max,
@@ -71,13 +71,9 @@ class DefaultListTile extends StatelessWidget {
         children: [
           /// Leading widget
           leadingIcon != null
-              ? Icon(
-                  leadingIcon,
-                  color: enabled
-                      ? accent
-                      : isPrimary
-                          ? Theme.of(context).colorScheme.secondaryContainer
-                          : Theme.of(context).hintColor,
+              ? _LeadingIcon(
+                  icon: leadingIcon!,
+                  accent: enabled ? accent : Theme.of(context).hintColor,
                 )
               : leading ?? 0.hBox,
 
@@ -138,6 +134,30 @@ class DefaultListTile extends StatelessWidget {
                   : trailing ?? 0.hBox,
         ],
       ),
+    );
+  }
+}
+
+class _LeadingIcon extends StatelessWidget {
+  const _LeadingIcon({required this.icon, this.accent});
+
+  final IconData icon;
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = accent ?? scheme.primary;
+
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Icon(icon, size: 21, color: color),
     );
   }
 }

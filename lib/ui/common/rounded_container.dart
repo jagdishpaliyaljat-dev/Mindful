@@ -9,6 +9,7 @@
  */
 
 import 'package:flutter/material.dart';
+import 'package:mindful/config/app_themes.dart';
 
 class RoundedContainer extends StatelessWidget {
   /// A decorated container with the provided properties
@@ -19,18 +20,27 @@ class RoundedContainer extends StatelessWidget {
     this.height,
     this.width,
     this.color,
+    this.gradient,
     this.borderRadius,
+    this.borderColor,
+    this.borderWidth = 1,
+    this.boxShadow,
     this.child,
     this.onPressed,
-    this.circularRadius = 18,
+    this.circularRadius = AppTheme.radiusLg,
     this.margin = EdgeInsets.zero,
     this.padding = EdgeInsets.zero,
     this.alignment = Alignment.center,
+    this.clipBehavior = Clip.antiAlias,
   });
 
   final double? height;
   final double? width;
   final Color? color;
+  final Gradient? gradient;
+  final Color? borderColor;
+  final double borderWidth;
+  final List<BoxShadow>? boxShadow;
   final double circularRadius;
   final BorderRadius? borderRadius;
   final EdgeInsets margin;
@@ -38,52 +48,92 @@ class RoundedContainer extends StatelessWidget {
   final Widget? child;
   final VoidCallback? onPressed;
   final AlignmentGeometry alignment;
+  final Clip clipBehavior;
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = color ?? Theme.of(context).colorScheme.surfaceContainer;
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
     final radius = borderRadius ?? BorderRadius.circular(circularRadius);
-    return onPressed == null
 
-        /// Static container
-        ? Container(
-            width: width,
-            height: height,
-            margin: margin,
-            padding: padding,
-            alignment: alignment,
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: radius,
-            ),
-            child: child,
-          )
+    final resolvedColor = gradient != null
+        ? null
+        : color ??
+            (isDark
+                ? scheme.surfaceContainer.withValues(alpha: 0.78)
+                : scheme.surfaceContainer);
 
-        /// Interactive container
-        : Container(
-            height: height,
-            width: width,
-            margin: margin,
-            child: Material(
-              color: bgColor,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: radius,
-              ),
-              child: InkWell(
-                onTap: onPressed,
-                splashFactory: InkSparkle.splashFactory,
-                splashColor: Theme.of(context).colorScheme.secondaryContainer,
-                borderRadius: radius,
-                child: Padding(
-                  padding: padding,
-                  child: Align(
-                    alignment: alignment,
-                    child: child,
-                  ),
+    final resolvedBorder = Border.all(
+      color: borderColor ??
+          (isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : scheme.outlineVariant.withValues(alpha: 0.8)),
+      width: borderWidth,
+    );
+
+    final resolvedShadow = boxShadow ??
+        (isDark
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 28,
+                  spreadRadius: -12,
+                  offset: const Offset(0, 14),
                 ),
-              ),
+              ]
+            : [
+                BoxShadow(
+                  color: scheme.shadow.withValues(alpha: 0.06),
+                  blurRadius: 24,
+                  spreadRadius: -8,
+                  offset: const Offset(0, 10),
+                ),
+              ]);
+
+    final decoration = BoxDecoration(
+      color: resolvedColor,
+      gradient: gradient,
+      borderRadius: radius,
+      border: resolvedBorder,
+      boxShadow: resolvedShadow,
+    );
+
+    if (onPressed == null) {
+      return Container(
+        width: width,
+        height: height,
+        margin: margin,
+        padding: padding,
+        alignment: alignment,
+        decoration: decoration,
+        clipBehavior: clipBehavior,
+        child: child,
+      );
+    }
+
+    return Container(
+      width: width,
+      height: height,
+      margin: margin,
+      decoration: decoration,
+      clipBehavior: clipBehavior,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          splashFactory: InkSparkle.splashFactory,
+          splashColor: scheme.primary.withValues(alpha: 0.14),
+          highlightColor: scheme.primary.withValues(alpha: 0.06),
+          borderRadius: radius,
+          child: Padding(
+            padding: padding,
+            child: Align(
+              alignment: alignment,
+              child: child,
             ),
-          );
+          ),
+        ),
+      ),
+    );
   }
 }

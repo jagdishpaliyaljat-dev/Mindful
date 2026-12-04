@@ -21,45 +21,45 @@ BorderRadius getBorderRadiusFromPosition(ItemPosition position) =>
       ItemPosition.fit => BorderRadius.circular(0),
 
       /// Default all sides
-      ItemPosition.none => BorderRadius.circular(24),
+      ItemPosition.none => BorderRadius.circular(28),
 
       /// Top
       ItemPosition.topLeft =>
-        const BorderRadius.all(Radius.circular(6)).copyWith(
-          topLeft: const Radius.circular(24),
+        const BorderRadius.all(Radius.circular(16)).copyWith(
+          topLeft: const Radius.circular(28),
         ),
       ItemPosition.top => const BorderRadius.vertical(
-          top: Radius.circular(24),
-          bottom: Radius.circular(6),
+          top: Radius.circular(28),
+          bottom: Radius.circular(16),
         ),
       ItemPosition.topRight =>
-        const BorderRadius.all(Radius.circular(6)).copyWith(
-          topRight: const Radius.circular(24),
+        const BorderRadius.all(Radius.circular(16)).copyWith(
+          topRight: const Radius.circular(28),
         ),
 
       // Mid
       ItemPosition.left => const BorderRadius.horizontal(
-          right: Radius.circular(6),
-          left: Radius.circular(24),
+          right: Radius.circular(16),
+          left: Radius.circular(28),
         ),
-      ItemPosition.mid => BorderRadius.circular(6),
+      ItemPosition.mid => BorderRadius.circular(16),
       ItemPosition.right => const BorderRadius.horizontal(
-          left: Radius.circular(6),
-          right: Radius.circular(24),
+          left: Radius.circular(16),
+          right: Radius.circular(28),
         ),
 
       // Bottom
       ItemPosition.bottomLeft =>
-        const BorderRadius.all(Radius.circular(6)).copyWith(
-          bottomLeft: const Radius.circular(24),
+        const BorderRadius.all(Radius.circular(16)).copyWith(
+          bottomLeft: const Radius.circular(28),
         ),
       ItemPosition.bottom => const BorderRadius.vertical(
-          top: Radius.circular(6),
-          bottom: Radius.circular(24),
+          top: Radius.circular(16),
+          bottom: Radius.circular(28),
         ),
       ItemPosition.bottomRight =>
-        const BorderRadius.all(Radius.circular(6)).copyWith(
-          bottomRight: const Radius.circular(24),
+        const BorderRadius.all(Radius.circular(16)).copyWith(
+          bottomRight: const Radius.circular(28),
         ),
     };
 

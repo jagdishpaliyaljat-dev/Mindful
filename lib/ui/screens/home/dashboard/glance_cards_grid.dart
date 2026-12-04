@@ -25,10 +25,10 @@ class GlanceCardsGrid extends StatelessWidget {
       return GridView.count(
         shrinkWrap: true,
         crossAxisCount: 2,
-        childAspectRatio: constraints.maxWidth / 220,
-        padding: const EdgeInsets.only(top: 4),
-        mainAxisSpacing: 4,
-        crossAxisSpacing: 4,
+        childAspectRatio: constraints.maxWidth / 224,
+        padding: const EdgeInsets.only(top: 10),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
         physics: const NeverScrollableScrollPhysics(),
         children: const [
           DataTotalGlance(),

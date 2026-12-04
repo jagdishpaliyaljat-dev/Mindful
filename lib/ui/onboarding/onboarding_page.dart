@@ -51,18 +51,21 @@ class OnboardingPage extends StatelessWidget {
               /// Title
               StyledText(
                 title,
-                fontSize: 32,
-                fontWeight: FontWeight.w600,
-                textAlign: TextAlign.center,
-                color: Theme.of(context).colorScheme.primary,
+                fontSize: 34,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.8,
+                height: 1.1,
+                textAlign: TextAlign.left,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
-              4.vBox,
+              10.vBox,
 
               /// Description
               StyledText(
                 description,
-                fontSize: 16,
-                color: Theme.of(context).hintColor,
+                fontSize: 15,
+                height: 1.5,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 textAlign: TextAlign.left,
               ),
             ],

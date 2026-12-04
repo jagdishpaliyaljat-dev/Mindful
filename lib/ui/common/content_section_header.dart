@@ -9,6 +9,7 @@
  */
 
 import 'package:flutter/material.dart';
+import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/ui/common/styled_text.dart';
 
 class ContentSectionHeader extends StatelessWidget {
@@ -16,7 +17,7 @@ class ContentSectionHeader extends StatelessWidget {
   const ContentSectionHeader({
     super.key,
     required this.title,
-    this.padding = const EdgeInsets.only(top: 18, bottom: 12),
+    this.padding = const EdgeInsets.only(top: 22, bottom: 10),
     this.alignment = Alignment.centerLeft,
   });
 
@@ -26,13 +27,31 @@ class ContentSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Container(
       padding: padding,
       alignment: alignment,
-      child: StyledText(
-        title,
-        color: Theme.of(context).colorScheme.primary,
-        fontWeight: FontWeight.bold,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 18,
+            height: 5,
+            decoration: const BoxDecoration(
+              gradient: AppTheme.primaryGradient,
+              borderRadius: BorderRadius.all(Radius.circular(8)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          StyledText(
+            title,
+            color: scheme.onSurface,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.4,
+          ),
+        ],
       ),
     );
   }

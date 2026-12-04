@@ -44,13 +44,14 @@ class DefaultBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final unselectedGrad = [
-      Theme.of(context).colorScheme.surfaceContainer,
-      Theme.of(context).colorScheme.secondaryContainer,
+      scheme.surfaceContainerHigh,
+      scheme.primary.withValues(alpha: 0.22),
     ];
     final selectedGrad = [
-      Theme.of(context).colorScheme.secondaryContainer,
-      Theme.of(context).colorScheme.primary,
+      scheme.primary,
+      scheme.secondary,
     ];
 
     /// Map from model to individual data based on usage type
@@ -101,7 +102,7 @@ class DefaultBarChart extends StatelessWidget {
               drawVerticalLine: false,
               horizontalInterval: 26,
               getDrawingHorizontalLine: (s) => FlLine(
-                color: Theme.of(context).colorScheme.secondaryContainer,
+                color: scheme.outlineVariant.withValues(alpha: 0.5),
                 strokeWidth: 0.5,
                 dashArray: [8, 8],
               ),
