@@ -11,7 +11,6 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mindful/core/enums/item_position.dart';
 import 'package:mindful/core/extensions/ext_build_context.dart';
 import 'package:mindful/core/extensions/ext_date_time.dart';
 import 'package:mindful/core/extensions/ext_duration.dart';
@@ -26,7 +25,8 @@ import 'package:mindful/ui/common/content_section_header.dart';
 import 'package:mindful/ui/common/empty_list_indicator.dart';
 import 'package:mindful/ui/common/sliver_tabs_bottom_padding.dart';
 import 'package:mindful/ui/common/styled_text.dart';
-import 'package:mindful/ui/common/usage_glance_card.dart';
+import 'package:mindful/ui/common/bento_stat_card.dart';
+import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/ui/screens/focus/focus_timeline/session_card.dart';
 import 'package:mindful/ui/screens/focus/focus_timeline/sliver_heatmap_calender.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -64,17 +64,18 @@ class _TabTimelineState extends ConsumerState<TabFocusTimeline> {
           24.vSliverBox,
 
           /// Productivity stats
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                /// Total productive time
-                Expanded(
-                  child: UsageGlanceCard(
-                    isPrimary: true,
-                    position: ItemPosition.topLeft,
-                    icon: FluentIcons.clock_20_regular,
-                    title: context.locale.focus_monthly_label,
-                    info: monthlyFocus.totalProductiveTime.toTimeShort(context),
+          Row(
+            children: [
+              /// Total productive time
+              Expanded(
+                child: SizedBox(
+                  height: 132,
+                  child: BentoStatCard(
+                    icon: FluentIcons.clock_20_filled,
+                    label: context.locale.focus_monthly_label,
+                    value:
+                        monthlyFocus.totalProductiveTime.toTimeShort(context),
+                    accent: AppTheme.violet,
                     onTap: () => context.showSnackAlert(
                       context.locale.selected_month_productive_time_snack_alert(
                         monthlyFocus.totalProductiveTime.toTimeFull(context),
@@ -83,46 +84,51 @@ class _TabTimelineState extends ConsumerState<TabFocusTimeline> {
                     ),
                   ),
                 ),
-                4.hBox,
+              ),
+              10.hBox,
 
-                /// Productive days
-                Expanded(
-                  child: UsageGlanceCard(
-                    isPrimary: true,
-                    position: ItemPosition.topRight,
-                    icon: FluentIcons.calendar_day_20_regular,
-                    title: context.locale.selected_month_productive_days_label,
-                    info:
+              /// Productive days
+              Expanded(
+                child: SizedBox(
+                  height: 132,
+                  child: BentoStatCard(
+                    icon: FluentIcons.calendar_20_filled,
+                    label: context.locale.selected_month_productive_days_label,
+                    value:
                         context.locale.nDays(monthlyFocus.totalProductiveDays),
+                    accent: AppTheme.cyan,
                     onTap: () => context.showSnackAlert(
                       context.locale.selected_month_productive_days_snack_alert(
                         monthlyFocus.totalProductiveDays,
                       ),
-                      icon: FluentIcons.calendar_day_20_filled,
+                      icon: FluentIcons.calendar_20_filled,
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ).sliver,
 
-          4.vSliverBox,
+          10.vSliverBox,
 
           /// Today's total focused time
           Skeletonizer.zone(
             enabled: dailyFocus.selectedDaysSessions.isLoading,
             ignorePointers: false,
-            child: UsageGlanceCard(
-              isPrimary: true,
-              position: ItemPosition.bottom,
-              icon: FluentIcons.shifts_day_20_regular,
-              title: context.locale.selected_day_focused_time_label,
-              info: dailyFocus.selectedDaysFocusedTime.toTimeFull(context),
-              onTap: () => context.showSnackAlert(
-                context.locale.selected_day_focused_time_snack_alert(
-                  dailyFocus.selectedDaysFocusedTime.toTimeFull(context),
-                ),
+            child: SizedBox(
+              height: 132,
+              width: double.infinity,
+              child: BentoStatCard(
                 icon: FluentIcons.shifts_day_20_filled,
+                label: context.locale.selected_day_focused_time_label,
+                value: dailyFocus.selectedDaysFocusedTime.toTimeFull(context),
+                accent: AppTheme.lime,
+                onTap: () => context.showSnackAlert(
+                  context.locale.selected_day_focused_time_snack_alert(
+                    dailyFocus.selectedDaysFocusedTime.toTimeFull(context),
+                  ),
+                  icon: FluentIcons.shifts_day_20_filled,
+                ),
               ),
             ),
           ).sliver,

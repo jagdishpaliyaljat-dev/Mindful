@@ -28,6 +28,7 @@ import 'package:mindful/ui/common/sliver_tabs_bottom_padding.dart';
 import 'package:mindful/ui/controllers/tab_controller_provider.dart';
 import 'package:mindful/ui/screens/home/dashboard/glance_cards_grid.dart';
 import 'package:mindful/ui/screens/home/dashboard/focus_score_hero.dart';
+import 'package:mindful/ui/screens/home/dashboard/insight_card.dart';
 import 'package:mindful/ui/screens/home/dashboard/mindful_minute_card.dart';
 import 'package:mindful/ui/screens/home/dashboard/quick_actions_row.dart';
 import 'package:mindful/ui/screens/home/dashboard/sliver_tips_and_tricks.dart';
@@ -63,6 +64,12 @@ class TabDashboard extends ConsumerWidget {
               ),
               12.vBox,
               const QuickActionsRow(),
+              12.vBox,
+              Skeletonizer.zone(
+                enabled: isUsageLoading,
+                enableSwitchAnimation: true,
+                child: const InsightCard(),
+              ),
               12.vBox,
 
               /// Usage glance

@@ -11,24 +11,23 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:mindful/core/enums/item_position.dart';
-
+import 'package:mindful/config/app_constants.dart';
+import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/core/enums/usage_type.dart';
 import 'package:mindful/core/extensions/ext_build_context.dart';
 import 'package:mindful/core/extensions/ext_duration.dart';
 import 'package:mindful/core/extensions/ext_int.dart';
 import 'package:mindful/core/extensions/ext_num.dart';
 import 'package:mindful/core/extensions/ext_widget.dart';
-import 'package:mindful/config/app_constants.dart';
 import 'package:mindful/models/usage_model.dart';
-import 'package:mindful/ui/common/default_list_tile.dart';
 import 'package:mindful/ui/common/default_segmented_button.dart';
+import 'package:mindful/ui/common/rounded_container.dart';
 import 'package:mindful/ui/common/styled_text.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 class SliverUsageCards extends StatelessWidget {
   /// Sliver list containing segmented buttons to toggle between usage types
-  /// and cards for displaying relevant selected usage like screen time, mobile and wifi usage
+  /// and a premium gradient card for the selected usage.
   const SliverUsageCards({
     super.key,
     required this.usage,
@@ -64,38 +63,39 @@ class SliverUsageCards extends StatelessWidget {
           ],
         ).leftCentered,
 
+        4.vBox,
+
         /// Usage info cards
         usageType == UsageType.screenUsage
 
-            /// Screen usage card
-            ? _buildUsageCard(
-                context,
-                position: ItemPosition.none,
-                icon: FluentIcons.phone_20_regular,
+            /// Screen usage hero
+            ? _UsageHero(
+                icon: FluentIcons.phone_screen_time_20_filled,
                 title: context.locale.screen_time_label,
-                subtitle: usage.screenTime.seconds.toTimeFull(context),
+                value: usage.screenTime.seconds.toTimeFull(context),
+                accent: AppTheme.violet,
               )
 
-            /// Mobile and Wifi usage card
+            /// Mobile and Wifi usage cards
             : Row(
                 children: [
                   Expanded(
-                    child: _buildUsageCard(
-                      context,
-                      position: ItemPosition.left,
+                    child: _UsageHero(
+                      compact: true,
                       icon: FluentIcons.cellular_data_1_20_filled,
                       title: context.locale.mobile_label,
-                      subtitle: usage.mobileData.toData(),
+                      value: usage.mobileData.toData(),
+                      accent: AppTheme.pink,
                     ),
                   ),
-                  4.hBox,
+                  10.hBox,
                   Expanded(
-                    child: _buildUsageCard(
-                      context,
-                      position: ItemPosition.right,
+                    child: _UsageHero(
+                      compact: true,
                       icon: FluentIcons.wifi_1_20_filled,
                       title: context.locale.wifi_label,
-                      subtitle: usage.wifiData.toData(),
+                      value: usage.wifiData.toData(),
+                      accent: AppTheme.cyan,
                     ),
                   ),
                 ],
@@ -103,33 +103,98 @@ class SliverUsageCards extends StatelessWidget {
       ],
     );
   }
+}
 
-  Widget _buildUsageCard(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required ItemPosition position,
-  }) {
-    return DefaultListTile(
-      isPrimary: true,
-      margin: const EdgeInsets.only(top: 2),
-      leading: Icon(icon),
-      position: position,
-      title: StyledText(
-        title,
-        color: Theme.of(context).hintColor,
-        fontSize: 14,
+/// Large gradient "hero" stat card used on the statistics tab.
+class _UsageHero extends StatelessWidget {
+  const _UsageHero({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.accent,
+    this.compact = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String value;
+  final Color accent;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return RoundedContainer(
+      circularRadius: 26,
+      padding: EdgeInsets.all(compact ? 16 : 20),
+      alignment: Alignment.topLeft,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          accent.withValues(alpha: 0.30),
+          scheme.surfaceContainer.withValues(alpha: 0.78),
+        ],
       ),
-      subtitle: Skeleton.leaf(
-        child: FittedBox(
-          child: StyledText(
-            subtitle,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            overflow: TextOverflow.ellipsis,
+      borderColor: accent.withValues(alpha: 0.30),
+      boxShadow: AppTheme.glow(accent, opacity: 0.16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: compact ? 34 : 40,
+                height: compact ? 34 : 40,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: accent.withValues(alpha: 0.28)),
+                ),
+                child: Icon(icon, size: compact ? 17 : 20, color: accent),
+              ),
+              const Spacer(),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: scheme.onSurface.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: StyledText(
+                  "TODAY",
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.9,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-        ),
+          SizedBox(height: compact ? 14 : 18),
+          StyledText(
+            title,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+            color: scheme.onSurfaceVariant,
+          ),
+          4.vBox,
+          Skeleton.leaf(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: StyledText(
+                value,
+                fontSize: compact ? 24 : 38,
+                fontWeight: FontWeight.w700,
+                letterSpacing: compact ? -0.8 : -1.6,
+                maxLines: 1,
+              ),
+            ),
+          ),
+        ],
       ),
     ).animate().scale(
           begin: const Offset(0.95, 0.95),

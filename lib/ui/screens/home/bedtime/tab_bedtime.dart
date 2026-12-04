@@ -23,6 +23,7 @@ import 'package:mindful/ui/common/styled_text.dart';
 import 'package:mindful/ui/common/sliver_tabs_bottom_padding.dart';
 import 'package:mindful/ui/screens/home/bedtime/bedtime_schedule_card.dart';
 import 'package:mindful/ui/screens/home/bedtime/bedtime_quick_actions.dart';
+import 'package:mindful/ui/screens/home/bedtime/bedtime_hero_card.dart';
 
 class TabBedtime extends ConsumerWidget {
   const TabBedtime({super.key});
@@ -87,6 +88,13 @@ class TabBedtime extends ConsumerWidget {
       slivers: [
         /// Information about bedtime
         StyledText(context.locale.bedtime_tab_info).sliver,
+
+        12.vSliverBox,
+
+        /// Premium night summary
+        const BedtimeHeroCard().sliver,
+
+        16.vSliverBox,
 
         ContentSectionHeader(title: context.locale.schedule_tile_title).sliver,
 
