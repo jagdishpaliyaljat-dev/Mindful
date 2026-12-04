@@ -26,9 +26,10 @@ import 'package:mindful/ui/common/sliver_active_session_alert.dart';
 import 'package:mindful/ui/common/default_refresh_indicator.dart';
 import 'package:mindful/ui/common/sliver_tabs_bottom_padding.dart';
 import 'package:mindful/ui/controllers/tab_controller_provider.dart';
-import 'package:mindful/ui/screens/home/dashboard/glance_cards/focus_daily_glance.dart';
-import 'package:mindful/ui/screens/home/dashboard/glance_cards/screen_time_glance.dart';
 import 'package:mindful/ui/screens/home/dashboard/glance_cards_grid.dart';
+import 'package:mindful/ui/screens/home/dashboard/focus_score_hero.dart';
+import 'package:mindful/ui/screens/home/dashboard/mindful_minute_card.dart';
+import 'package:mindful/ui/screens/home/dashboard/quick_actions_row.dart';
 import 'package:mindful/ui/screens/home/dashboard/sliver_tips_and_tricks.dart';
 import 'package:mindful/ui/transitions/default_effects.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -58,19 +59,11 @@ class TabDashboard extends ConsumerWidget {
               Skeletonizer.zone(
                 enabled: isUsageLoading,
                 enableSwitchAnimation: true,
-                child: IntrinsicHeight(
-                  child: Row(
-                    children: [
-                      /// Screen time
-                      const Expanded(child: ScreenTimeGlance()),
-                      10.hBox,
-
-                      /// Data usage
-                      const Expanded(child: FocusDailyGlance()),
-                    ],
-                  ),
-                ),
+                child: const FocusScoreHero(),
               ),
+              12.vBox,
+              const QuickActionsRow(),
+              12.vBox,
 
               /// Usage glance
               DefaultExpandableListTile(
@@ -83,6 +76,10 @@ class TabDashboard extends ConsumerWidget {
                   child: const GlanceCardsGrid(),
                 ),
               ),
+
+              /// Unique wellness feature
+              const MindfulMinuteCard(),
+              12.vBox,
 
               /// Parental controls
               DefaultListTile(
