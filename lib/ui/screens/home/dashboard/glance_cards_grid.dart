@@ -238,6 +238,78 @@ class _WeeklyFocusBento extends StatelessWidget {
               }),
             ),
           ),
+          14.vBox,
+          Row(
+            children: [
+              _StreakPill(streak: _streakFor(focusByDay)),
+              const Spacer(),
+              if (maxValue > 0)
+                StyledText(
+                  "Best · ${letters[days[values.indexOf(maxValue)].weekday - 1]} ${Duration(seconds: maxValue).toTimeShort(context)}",
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Consecutive days with any focus time, ending today (or yesterday if
+  /// today has no focus yet).
+  int _streakFor(Map<DateTime, int> focusByDay) {
+    var cursor = dateToday;
+    if ((focusByDay[cursor] ?? 0) == 0) {
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+
+    var streak = 0;
+    while ((focusByDay[cursor] ?? 0) > 0 && streak < 365) {
+      streak++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    return streak;
+  }
+}
+
+class _StreakPill extends StatelessWidget {
+  const _StreakPill({required this.streak});
+
+  final int streak;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final active = streak > 0;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: (active ? AppTheme.coral : scheme.onSurface)
+            .withValues(alpha: active ? 0.14 : 0.05),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: (active ? AppTheme.coral : scheme.onSurface)
+              .withValues(alpha: active ? 0.24 : 0.08),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            FluentIcons.fire_20_filled,
+            size: 13,
+            color: active ? AppTheme.coral : scheme.onSurfaceVariant,
+          ),
+          5.hBox,
+          StyledText(
+            active ? "$streak day streak" : "Start a streak",
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            color: active ? AppTheme.coral : scheme.onSurfaceVariant,
+          ),
         ],
       ),
     );

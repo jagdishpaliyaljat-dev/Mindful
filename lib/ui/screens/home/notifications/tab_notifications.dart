@@ -29,7 +29,8 @@ import 'package:mindful/ui/common/go_to_badge_icon.dart';
 import 'package:mindful/ui/common/sliver_tabs_bottom_padding.dart';
 import 'package:mindful/ui/common/status_label.dart';
 import 'package:mindful/ui/common/styled_text.dart';
-import 'package:mindful/ui/common/usage_glance_card.dart';
+import 'package:mindful/ui/common/bento_stat_card.dart';
+import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/ui/dialogs/modal_bottom_sheet.dart';
 import 'package:mindful/ui/permissions/notification_access_permission_card.dart';
 import 'package:mindful/ui/screens/home/notifications/sliver_batched_apps_list.dart';
@@ -79,41 +80,43 @@ class _TabNotificationsState extends ConsumerState<TabNotifications> {
           16.vSliverBox,
 
           /// Upcoming notifications and Batched apps
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                /// Upcoming notifications
-                Expanded(
-                  child: UsageGlanceCard(
-                    isPrimary: true,
-                    badge: const GoToBadgeIcon(),
-                    position: ItemPosition.topLeft,
-                    icon: FluentIcons.alert_badge_20_regular,
-                    title: context.locale.notifications_tab_title,
-                    info: notificationsCount.toString(),
+          Row(
+            children: [
+              /// Upcoming notifications
+              Expanded(
+                child: SizedBox(
+                  height: 132,
+                  child: BentoStatCard(
+                    icon: FluentIcons.alert_badge_20_filled,
+                    label: context.locale.notifications_tab_title,
+                    value: notificationsCount.toString(),
+                    accent: AppTheme.pink,
+                    trailing: const GoToBadgeIcon(),
                     onTap: () => Navigator.of(context)
                         .pushNamed(AppRoutes.notificationsPath),
                   ),
                 ),
-                4.hBox,
+              ),
+              10.hBox,
 
-                /// Batched apps
-                Expanded(
-                  child: UsageGlanceCard(
-                    isPrimary: true,
-                    badge: const GoToBadgeIcon(),
-                    position: ItemPosition.topRight,
-                    icon: FluentIcons.app_recent_20_regular,
-                    title: context.locale.batched_apps_tile_title,
-                    info: settings.batchedApps.length.toString(),
+              /// Batched apps
+              Expanded(
+                child: SizedBox(
+                  height: 132,
+                  child: BentoStatCard(
+                    icon: FluentIcons.app_recent_20_filled,
+                    label: context.locale.batched_apps_tile_title,
+                    value: settings.batchedApps.length.toString(),
+                    accent: AppTheme.cyan,
+                    trailing: const GoToBadgeIcon(),
                     onTap: () => showDefaultBottomSheet(
                       context: context,
                       sliverBody: const SliverBatchedAppsList(),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ).sliver,
 
           /// Permission card
