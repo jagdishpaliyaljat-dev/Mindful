@@ -21,8 +21,8 @@ subprojects {
 // Some Flutter plugins (e.g. dynamic_color) still compile against an old
 // compileSdk while their AndroidX dependencies require 32+. Force a modern
 // compileSdk across every plugin subproject.
-subprojects {
-    afterEvaluate { project ->
+subprojects { project ->
+    def applyModernCompileSdk = {
         def androidExt = project.extensions.findByName("android")
         if (androidExt != null) {
             try {
@@ -35,6 +35,12 @@ subprojects {
                 }
             }
         }
+    }
+
+    if (project.state.executed) {
+        applyModernCompileSdk()
+    } else {
+        project.afterEvaluate { applyModernCompileSdk() }
     }
 }
 
