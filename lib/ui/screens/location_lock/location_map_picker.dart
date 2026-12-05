@@ -85,8 +85,11 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
 
   void _handlePositionChanged(MapCamera camera, bool hasGesture) {
     if (hasGesture) _userMoved = true;
-    if (camera.center == _center) return;
-    setState(() => _center = camera.center);
+
+    /// Only store the camera centre here. flutter_map can call this during
+    /// layout, and calling setState at that point would throw and blank the
+    /// whole screen. The widget is rebuilt when the gesture ends instead.
+    _center = camera.center;
   }
 
   void _handleMapEvent(MapEvent event) {
@@ -94,6 +97,7 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
 
     if (event is MapEventMoveEnd || event is MapEventFlingAnimationEnd) {
       _userMoved = false;
+      setState(() {});
       widget.onChanged(_center);
     }
   }
@@ -125,38 +129,41 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
         height: 230,
         child: Stack(
           children: [
-            FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter: _center,
-                initialZoom: hasLocation ? 15 : 5,
-                minZoom: 3,
-                maxZoom: 19,
-                onPositionChanged: _handlePositionChanged,
-                onMapEvent: _handleMapEvent,
-                onTap: _handleTap,
-                interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+            Positioned.fill(
+              child: FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: _center,
+                  initialZoom: hasLocation ? 15 : 5,
+                  minZoom: 3,
+                  maxZoom: 19,
+                  onPositionChanged: _handlePositionChanged,
+                  onMapEvent: _handleMapEvent,
+                  onTap: _handleTap,
+                  interactionOptions: const InteractionOptions(
+                    flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                  ),
                 ),
+                children: [
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.mindful.android',
+                  ),
+                  CircleLayer(
+                    circles: [
+                      CircleMarker(
+                        point: _center,
+                        radius: widget.radiusMeters.toDouble(),
+                        useRadiusInMeter: true,
+                        color: AppTheme.cyan.withValues(alpha: 0.16),
+                        borderColor: AppTheme.cyan.withValues(alpha: 0.8),
+                        borderStrokeWidth: 2,
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.mindful.android',
-                ),
-                CircleLayer(
-                  circles: [
-                    CircleMarker(
-                      point: _center,
-                      radius: widget.radiusMeters.toDouble(),
-                      useRadiusInMeter: true,
-                      color: AppTheme.cyan.withValues(alpha: 0.16),
-                      borderColor: AppTheme.cyan.withValues(alpha: 0.8),
-                      borderStrokeWidth: 2,
-                    ),
-                  ],
-                ),
-              ],
             ),
 
             /// Fixed centre pin: the point under it is the selected location.
