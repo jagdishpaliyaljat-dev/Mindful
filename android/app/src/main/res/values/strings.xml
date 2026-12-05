@@ -35,6 +35,7 @@
     <string name="overlay_permission_denied_notification_info">Please grant display overlay permission to Mindful by clicking on the notification. On the next screen, find Mindful in the list of apps and click on allow.</string>
     <string name="app_paused_reason_focus_session">It\'s focus time! This app is paused to help you stay on track and make the most of your session.</string>
     <string name="app_paused_reason_bedtime">It\'s bedtime! This app is paused for the night to help you unwind and prepare for a peaceful sleep.</string>
+    <string name="app_paused_reason_location">You\'re at a saved place where this app is locked. Leave the area to use it again.</string>
     <string name="app_paused_reason_launch_count_out">You\'ve reached the maximum number of launches for this app today. It\'s time to step away and refocus on your priorities.</string>
     <string name="app_paused_reason_app_timer_left">You\'ve been using this app for a while now. Let\'s shift gears and take a break from the screen and focus on something productive.</string>
     <string name="app_paused_reason_app_timer_out">You\'ve hit your daily limit on this app. Embrace this opportunity to supercharge your productivity.</string>
@@ -45,6 +46,7 @@
 
     <string name="app_paused_restriction_focus_mode">Focus mode</string>
     <string name="app_paused_restriction_bedtime_mode">Bedtime mode</string>
+    <string name="app_paused_restriction_location">Location lock</string>
     <string name="app_paused_restriction_launch_count">Launch count</string>
     <string name="app_paused_restriction_app_timer">App timer</string>
     <string name="app_paused_restriction_app_active_period">App active period</string>

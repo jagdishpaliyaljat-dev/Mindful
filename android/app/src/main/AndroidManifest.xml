@@ -27,6 +27,9 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET" /> <!-- The app does not need
     INTERNET permission but it is declared only to create local vpn socket -->
     <uses-permission
@@ -169,6 +172,12 @@
             android:name=".receivers.alarm.NotificationBatchReceiver"
             android:enabled="true"
             android:exported="false" />
+
+        <!-- Location based lock: receives enter / exit events for the saved places -->
+        <receiver
+            android:name=".receivers.location.GeofenceReceiver"
+            android:enabled="true"
+            android:exported="true" />
         <!-- _________________________________________________________________________________ -->
         <!-- ________________________ SYSTEM BOUND SERVICES __________________________________ -->
         <!-- _________________________________________________________________________________ -->

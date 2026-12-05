@@ -27,5 +27,9 @@ class ServiceBinder<T : Service?>(val service: T) : Binder() {
 
         const val ACTION_BIND_TO_MINDFUL: String =
             "com.mindful.android.action.bindToMindful"
+
+        /** Extra which tells the tracker to re-read the location lock state. */
+        const val EXTRA_LOCATION_SYNC: String =
+            "com.mindful.android.extra.locationSync"
     }
 }

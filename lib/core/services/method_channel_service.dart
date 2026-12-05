@@ -18,6 +18,7 @@ import 'package:mindful/core/database/app_database.dart';
 import 'package:mindful/models/usage_model.dart';
 import 'package:mindful/models/app_info.dart';
 import 'package:mindful/models/device_info_model.dart';
+import 'package:mindful/models/location_zone.dart';
 
 /// This class handles the Flutter method channel and is responsible for invoking native Android Java code.
 ///
@@ -199,6 +200,53 @@ class MethodChannelService {
         'updateInternetBlockedApps',
         jsonEncode(blockedApps),
       );
+
+  // ===========================================================================================
+  // ================================ LOCATION LOCK ============================================
+  // ===========================================================================================
+
+  /// Returns the raw JSON string of the saved location zones.
+  Future<String> getLocationZones() async =>
+      await _methodChannel.invokeMethod<String>('getLocationZones') ?? "[]";
+
+  /// Persists the zones, re-registers their geofences and refreshes the lock.
+  Future<void> updateLocationZones(List<LocationZone> zones) async =>
+      _methodChannel.invokeMethod(
+        'updateLocationZones',
+        jsonEncode(zones.map((e) => e.toMap()).toList()),
+      );
+
+  /// Whether fine and background location permissions are granted.
+  Future<LocationPermissionStatus> getLocationPermissionStatus() async {
+    final map = await _methodChannel.invokeMethod<Map<dynamic, dynamic>>(
+      'getLocationPermissionStatus',
+    );
+
+    return LocationPermissionStatus(
+      fine: map?["fine"] == true,
+      background: map?["background"] == true,
+    );
+  }
+
+  /// Asks the system for the next missing location permission.
+  ///
+  /// The UI re-checks the status when the app resumes, so this only has to
+  /// trigger the system dialog / settings page.
+  Future<bool> requestLocationPermission() async =>
+      await _methodChannel.invokeMethod('requestLocationPermission') ?? false;
+
+  /// Returns the current device coordinates, or `null` if they are unavailable.
+  Future<LocationCoordinate?> getCurrentLocation() async {
+    final map = await _methodChannel.invokeMethod<Map<dynamic, dynamic>>(
+      'getCurrentLocation',
+    );
+
+    return map == null ? null : LocationCoordinate.fromMap(map);
+  }
+
+  /// Opens the app's system settings page (used to grant "Allow all the time").
+  Future<bool> openAppLocationSettings() async =>
+      await _methodChannel.invokeMethod('openAppLocationSettings') ?? false;
 
   /// Safe method to update settings in Notification Listener service if provided.
   /// Also Updates the notification batching schedule if provided.

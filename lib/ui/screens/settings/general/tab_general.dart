@@ -12,6 +12,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mindful/config/app_themes.dart';
+import 'package:mindful/config/navigation/app_routes.dart';
 import 'package:mindful/core/enums/app_theme_mode.dart';
 import 'package:mindful/core/enums/default_home_tab.dart';
 import 'package:mindful/core/enums/item_position.dart';
@@ -208,6 +209,18 @@ class TabGeneral extends ConsumerWidget {
               value: 52,
             ),
           ],
+        ).sliver,
+
+        /// Location based lock
+        ContentSectionHeader(title: "Focus tools").sliver,
+        DefaultListTile(
+          position: ItemPosition.none,
+          leadingIcon: FluentIcons.location_20_regular,
+          titleText: "Location lock",
+          subtitleText: "Auto-pause apps at saved places",
+          trailing: const Icon(FluentIcons.chevron_right_20_regular),
+          onPressed: () =>
+              Navigator.of(context).pushNamed(AppRoutes.locationLockPath),
         ).sliver,
 
         /// Service

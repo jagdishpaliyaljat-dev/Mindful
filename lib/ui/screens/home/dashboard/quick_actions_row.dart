@@ -44,11 +44,11 @@ class QuickActionsRow extends StatelessWidget {
         8.hBox,
         Expanded(
           child: _QuickAction(
-            icon: FluentIcons.shield_keyhole_20_filled,
-            label: "Block",
-            accent: AppTheme.cyan,
+            icon: FluentIcons.location_20_filled,
+            label: "Places",
+            accent: AppTheme.iris,
             onTap: () =>
-                tabs?.animateToTab(DefaultHomeTab.statistics.index),
+                Navigator.of(context).pushNamed(AppRoutes.locationLockPath),
           ),
         ),
         8.hBox,

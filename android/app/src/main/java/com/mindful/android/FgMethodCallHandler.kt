@@ -4,7 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.net.VpnService
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import com.mindful.android.enums.DndWakeLock
 import com.mindful.android.generics.SafeServiceConnection
@@ -17,6 +20,9 @@ import com.mindful.android.helpers.device.DeviceAppsHelper.getDeviceAppInfos
 import com.mindful.android.helpers.device.NewActivitiesLaunchHelper
 import com.mindful.android.helpers.device.NotificationHelper
 import com.mindful.android.helpers.device.PermissionsHelper
+import com.mindful.android.helpers.location.GeofenceHelper
+import com.mindful.android.helpers.location.LocationHelper
+import com.mindful.android.helpers.location.LocationLockHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.helpers.usages.AppsUsageHelper.getAppsUsageForInterval
 import com.mindful.android.models.AppRestriction
@@ -42,6 +48,7 @@ class FgMethodCallHandler(
     private val context: Context,
     private val activity: Activity? = null,
     private val vpnPermLauncher: ActivityResultLauncher<Intent>? = null,
+    private val locationPermLauncher: ActivityResultLauncher<Array<String>>? = null,
 ) : MethodCallHandler {
 
     private val focusServiceConn =
@@ -150,6 +157,92 @@ class FgMethodCallHandler(
             "clearNativeCrashLogs" -> {
                 SharedPrefsHelper.clearCrashLogs(context)
                 result.success(true)
+            }
+
+            // ==============================================================================================================
+            // ================================= LOCATION LOCK ===============================================================
+            // ==============================================================================================================
+
+            "getLocationZones" -> {
+                result.success(SharedPrefsHelper.getSetLocationZones(context, null))
+            }
+
+            "updateLocationZones" -> {
+                val jsonZones = call.arguments() ?: "[]"
+                SharedPrefsHelper.getSetLocationZones(context, jsonZones)
+
+                // The zone geometry may have moved, so the previously cached
+                // "inside" set is no longer trustworthy. The initial ENTER
+                // trigger repopulates it right after the geofences are added.
+                LocationLockHelper.setInsideZoneIds(context, emptySet())
+
+                // Re-register the geofences and refresh the tracker lock state
+                GeofenceHelper.syncGeofences(context)
+                LocationLockHelper.refreshInsideStateFromLocation(context)
+                result.success(true)
+            }
+
+            "getLocationPermissionStatus" -> {
+                result.success(
+                    mapOf(
+                        "fine" to GeofenceHelper.hasLocationPermission(context),
+                        "background" to GeofenceHelper.hasBackgroundLocationPermission(context)
+                    )
+                )
+            }
+
+            "requestLocationPermission" -> {
+                val launcher = locationPermLauncher
+                if (launcher == null) {
+                    result.success(false)
+                } else {
+                    when {
+                        !GeofenceHelper.hasLocationPermission(context) -> {
+                            launcher.launch(
+                                arrayOf(
+                                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                    android.Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        }
+
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                                !GeofenceHelper.hasBackgroundLocationPermission(context) -> {
+                            // On Android 11+ this opens the app's location settings so
+                            // the user can pick "Allow all the time".
+                            launcher.launch(
+                                arrayOf(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                            )
+                        }
+
+                        else -> Unit
+                    }
+                    result.success(true)
+                }
+            }
+
+            "getCurrentLocation" -> {
+                LocationHelper.getCurrentLocation(context) { latitude, longitude ->
+                    result.success(
+                        if (latitude != null && longitude != null) {
+                            mapOf("latitude" to latitude, "longitude" to longitude)
+                        } else null
+                    )
+                }
+            }
+
+            "openAppLocationSettings" -> {
+                try {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.packageName, null)
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    result.success(true)
+                } catch (e: Exception) {
+                    result.success(false)
+                }
             }
 
             // ==============================================================================================================

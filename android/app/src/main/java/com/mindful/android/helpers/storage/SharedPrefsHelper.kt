@@ -33,6 +33,8 @@ object SharedPrefsHelper {
     private const val PREF_KEY_SHORTS_SCREEN_TIME = "shortsScreenTime"
     private const val PREF_KEY_DND_WAKE_LOCK = "dndWakeLock"
     private const val PREF_KEY_EXCLUDED_APPS = "excludedApps"
+    private const val PREF_KEY_LOCATION_ZONES = "locationZones"
+    private const val PREF_KEY_LOCATION_ZONES_INSIDE = "locationZonesInside"
 
     private var mListenablePrefs: SharedPreferences? = null
     private const val LISTENABLE_PREFS_BOX = "UniquePrefs"
@@ -167,6 +169,41 @@ object SharedPrefsHelper {
             mUniquePrefs!!.edit().putString(PREF_KEY_EXCLUDED_APPS, jsonExcludedApps).apply()
             return JsonUtils.parseStringSet(jsonExcludedApps)
         }
+    }
+
+    /**
+     * Fetches the saved location zones if [jsonZones] is null else stores and returns it.
+     *
+     * @param context  The application context.
+     * @param jsonZones JSON array of location zones to store.
+     */
+    fun getSetLocationZones(context: Context, jsonZones: String?): String {
+        checkAndInitializeUniquePrefs(context)
+        if (jsonZones == null) {
+            return mUniquePrefs!!.getString(PREF_KEY_LOCATION_ZONES, "[]") ?: "[]"
+        }
+
+        mUniquePrefs!!.edit().putString(PREF_KEY_LOCATION_ZONES, jsonZones).apply()
+        return jsonZones
+    }
+
+    /**
+     * Fetches the ids of zones the device is currently inside of, if [zoneIds] is null
+     * else stores and returns them.
+     *
+     * @param context The application context.
+     * @param zoneIds Ids of the zones the device is currently inside of.
+     */
+    fun getSetLocationZonesInside(context: Context, zoneIds: Set<String>?): Set<String> {
+        checkAndInitializeUniquePrefs(context)
+        if (zoneIds == null) {
+            return mUniquePrefs!!.getStringSet(PREF_KEY_LOCATION_ZONES_INSIDE, emptySet())
+                ?.toSet() ?: emptySet()
+        }
+
+        mUniquePrefs!!.edit()
+            .putStringSet(PREF_KEY_LOCATION_ZONES_INSIDE, zoneIds.toMutableSet()).apply()
+        return zoneIds
     }
 
     /**

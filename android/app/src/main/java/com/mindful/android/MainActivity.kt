@@ -25,6 +25,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private lateinit var fgMethodCallHandler: FgMethodCallHandler
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
+    private lateinit var locationPermissionLauncher: ActivityResultLauncher<Array<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
 
@@ -43,11 +44,18 @@ class MainActivity : FlutterFragmentActivity() {
             ActivityResultContracts.StartActivityForResult()
         ) { }
 
+        // Register location permission launcher. The Flutter side re-checks the
+        // permission status when the app resumes, so no result handling is needed.
+        locationPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { }
+
         // initialize method channel and bind to services
         fgMethodCallHandler = FgMethodCallHandler(
             context = this,
             activity = this,
-            vpnPermLauncher = vpnPermissionLauncher
+            vpnPermLauncher = vpnPermissionLauncher,
+            locationPermLauncher = locationPermissionLauncher
         )
 
         // Schedule midnight 12 task if already not scheduled

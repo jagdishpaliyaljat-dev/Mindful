@@ -17,6 +17,7 @@ import 'package:mindful/ui/screens/app_dashboard/app_dashboard_screen.dart';
 import 'package:mindful/ui/screens/change_logs/change_logs_screen.dart';
 import 'package:mindful/ui/screens/focus/focus_screen.dart';
 import 'package:mindful/ui/screens/home/home_screen.dart';
+import 'package:mindful/ui/screens/location_lock/location_lock_screen.dart';
 import 'package:mindful/ui/screens/parental_controls/parental_controls_screen.dart';
 import 'package:mindful/ui/screens/restriction_groups/restriction_groups_screen.dart';
 import 'package:mindful/ui/screens/settings/settings_screen.dart';
@@ -37,6 +38,7 @@ class AppRoutes {
 
   static const String parentalControlsPath = '/parentalControls';
   static const String restrictionGroupsPath = '/restrictionGroups';
+  static const String locationLockPath = '/locationLock';
   static const String shortsBlockingPath = '/shortsBlocking';
   static const String websitesBlockingPath = '/websitesBlocking';
 
@@ -71,6 +73,9 @@ class AppRoutes {
 
     /// Restriction groups screen
     restrictionGroupsPath: (context) => const RestrictionGroupsScreen(),
+
+    /// Location based lock screen
+    locationLockPath: (context) => const LocationLockScreen(),
 
     /// Shorts blocking screen
     shortsBlockingPath: (context) => const ShortsBlockingScreen(),

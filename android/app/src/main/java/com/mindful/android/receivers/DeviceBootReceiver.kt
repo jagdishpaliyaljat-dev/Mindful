@@ -22,6 +22,8 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper
 import com.mindful.android.helpers.device.NotificationHelper
+import com.mindful.android.helpers.location.GeofenceHelper
+import com.mindful.android.helpers.location.LocationLockHelper
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.workers.FlutterBgExecutionWorker
 import com.mindful.android.workers.FlutterBgExecutionWorker.Companion.FLUTTER_TASK_ID
@@ -51,6 +53,19 @@ class DeviceBootReceiver : BroadcastReceiver() {
 
                     // Reschedule midnight reset task
                     AlarmTasksSchedulingHelper.scheduleMidnightResetTask(context, false)
+
+                    // Re-register the location locks and restore an active lock
+                    try {
+                        // The persisted "inside" set may be stale after a reboot
+                        LocationLockHelper.setInsideZoneIds(
+                            context.applicationContext,
+                            emptySet()
+                        )
+                        GeofenceHelper.syncGeofences(context.applicationContext)
+                        LocationLockHelper.refreshLock(context.applicationContext)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "onReceive: Failed to restore location locks", e)
+                    }
 
                     // Queue a one-time work request to execute BootWorker tasks
                     WorkManager.getInstance(context).enqueueUniqueWork(

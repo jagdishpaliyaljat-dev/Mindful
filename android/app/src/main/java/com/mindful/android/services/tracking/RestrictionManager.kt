@@ -21,6 +21,7 @@ class RestrictionManager(
     val isIdle: Boolean
         get() = focusedApps.isEmpty()
                 && bedtimeApps.isEmpty()
+                && locationLockedApps.isEmpty()
                 && appsRestrictions.isEmpty()
                 && restrictionGroups.isEmpty()
 
@@ -31,6 +32,9 @@ class RestrictionManager(
     // Focus
     private var focusedApps = setOf<String>()
     private var bedtimeApps = setOf<String>()
+
+    // Location based lock
+    private var locationLockedApps = setOf<String>()
 
     //  Cache
     private val appsLaunchCount = HashMap<String, Int>(0)
@@ -73,6 +77,19 @@ class RestrictionManager(
         bedtimeApps = apps ?: emptySet()
         if (apps == null) stopIfNoUsage.invoke()
         Log.d(TAG, "updateBedtimeApps: Bedtime apps updated: $bedtimeApps")
+    }
+
+    fun updateLocationLockedApps(apps: Set<String>?) {
+        val newApps = apps ?: emptySet()
+        val hasChanged = newApps != locationLockedApps
+        locationLockedApps = newApps
+
+        if (hasChanged) {
+            // Location states can be cached, so drop the cache when the lock flips
+            alreadyRestrictedApps.clear()
+        }
+
+        Log.d(TAG, "updateLocationLockedApps: Location locked apps updated: $locationLockedApps")
     }
 
 
@@ -121,6 +138,10 @@ class RestrictionManager(
 
             bedtimeApps.contains(packageName) -> RestrictionState(
                 type = RestrictionType.BEDTIME,
+            )
+
+            locationLockedApps.contains(packageName) -> RestrictionState(
+                type = RestrictionType.LOCATION,
             )
 
             alreadyRestrictedApps.containsKey(packageName) -> alreadyRestrictedApps[packageName]

@@ -43,7 +43,25 @@ class MindfulTrackerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
 
         if (intent?.action == ServiceBinder.ACTION_START_MINDFUL_SERVICE) {
+            // Always re-read the location lock state. The "inside" zone set is
+            // persisted by the geofence receiver, so this is the only sync point.
+            val locationSync = intent.getBooleanExtra(ServiceBinder.EXTRA_LOCATION_SYNC, false)
+            try {
+                restrictionManager.updateLocationLockedApps(
+                    com.mindful.android.helpers.location.LocationLockHelper.getActiveLockedApps(this)
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "onStartCommand: Failed to sync location lock", e)
+            }
+
+            // A location sync is allowed to stop the service when nothing is locked
+            // (must call startForeground first because we were started as an FGS)
             startFgService()
+            if (locationSync && restrictionManager.isIdle) {
+                stopIfNoUsage()
+                return START_NOT_STICKY
+            }
+
             return START_STICKY
         }
 
