@@ -11,6 +11,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:mindful/config/app_constants.dart';
+import 'package:mindful/core/utils/app_icon_cache.dart';
 import 'package:mindful/models/app_info.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -43,8 +44,11 @@ class ApplicationIcon extends StatelessWidget {
           replacement: Bone.iconButton(size: size * 2),
           child: useCustomIcon
               ? _resolveIcon()
-              : Image.memory(
-                  appInfo.icon,
+              : Image(
+                  image: AppIconCache.providerFor(appInfo),
+                  width: size * 2,
+                  height: size * 2,
+                  fit: BoxFit.cover,
                   color: isGrayedOut ? Colors.white : null,
                   colorBlendMode: isGrayedOut ? BlendMode.saturation : null,
                 ),

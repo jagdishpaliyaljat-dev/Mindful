@@ -10,6 +10,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mindful/core/services/method_channel_service.dart';
+import 'package:mindful/core/utils/app_icon_cache.dart';
 import 'package:mindful/models/app_info.dart';
 
 /// A state notifier provider that manages a map of Package and installed Android application's info.
@@ -31,6 +32,11 @@ class AppsInfoNotifier extends AsyncNotifier<Map<String, AppInfo>> {
   /// Fetches installed apps info from the device.
   Future<Map<String, AppInfo>> _fetchAppsInfo() async {
     final appsList = await MethodChannelService.instance.fetchDeviceAppsInfo();
+
+    // The fetched icons are new byte arrays, so drop the providers that point
+    // at the previous ones. Each app is decoded again only once.
+    AppIconCache.clear();
+
     return Map.fromEntries(appsList.map((e) => MapEntry(e.packageName, e)));
   }
 }
