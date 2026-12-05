@@ -126,36 +126,6 @@ class MethodChannelService {
   Future<bool> clearNativeCrashLogs() async =>
       await _methodChannel.invokeMethod('clearNativeCrashLogs');
 
-  /// Exports a crash report to the public Downloads directory so the full stack
-  /// trace stays readable even when the app UI is unusable.
-  Future<bool> exportCrashLog({
-    required String error,
-    required String stack,
-  }) async {
-    try {
-      return await _methodChannel.invokeMethod<bool>(
-            'exportCrashLog',
-            {"error": error, "stack": stack},
-          ) ??
-          false;
-    } catch (e) {
-      debugPrint("MethodChannelService.exportCrashLog() Error: $e");
-      return false;
-    }
-  }
-
-  /// Appends a startup milestone to `mindful-startup-trace.txt` in Downloads.
-  ///
-  /// The trace is written from the native side, so it also records milestones
-  /// reached before Flutter renders anything.
-  Future<void> traceStartup(String stage) async {
-    try {
-      await _methodChannel.invokeMethod('traceStartup', stage);
-    } catch (_) {
-      // Tracing must never break startup.
-    }
-  }
-
   /// Retrieves a list of all launchable apps installed on the user's device.
   Future<List<AppInfo>> fetchDeviceAppsInfo() async {
     try {

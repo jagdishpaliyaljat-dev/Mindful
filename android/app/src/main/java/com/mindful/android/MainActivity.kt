@@ -17,11 +17,9 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleMidnightResetTask
 import com.mindful.android.helpers.device.NotificationHelper
-import com.mindful.android.helpers.storage.DebugStartupTrace
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
@@ -30,11 +28,9 @@ class MainActivity : FlutterFragmentActivity() {
     private lateinit var locationPermissionLauncher: ActivityResultLauncher<Array<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        DebugStartupTrace.mark(this, "MainActivity.onCreate begin")
 
         // Store uncaught exceptions
         Thread.setDefaultUncaughtExceptionHandler { _: Thread?, exception: Throwable ->
-            DebugStartupTrace.markError(this, exception)
             SharedPrefsHelper.insertCrashLogToPrefs(
                 this, exception
             )
@@ -42,7 +38,6 @@ class MainActivity : FlutterFragmentActivity() {
 
         // Register notification channels
         NotificationHelper.registerNotificationChannels(this)
-        DebugStartupTrace.mark(this, "notification channels registered")
 
         // Register VPN permission launcher
         vpnPermissionLauncher = registerForActivityResult(
@@ -65,26 +60,11 @@ class MainActivity : FlutterFragmentActivity() {
 
         // Schedule midnight 12 task if already not scheduled
         scheduleMidnightResetTask(this, true)
-        DebugStartupTrace.mark(this, "midnight reset scheduled, calling super.onCreate")
         super.onCreate(savedInstanceState)
-        DebugStartupTrace.mark(this, "MainActivity.onCreate end")
     }
 
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        DebugStartupTrace.mark(this, "configureFlutterEngine begin")
-
-        flutterEngine.renderer.addIsDisplayingFlutterUiListener(object :
-            FlutterUiDisplayListener {
-            override fun onFlutterUiDisplayed() {
-                DebugStartupTrace.mark(this@MainActivity, "FIRST FLUTTER FRAME DISPLAYED")
-            }
-
-            override fun onFlutterUiNoLongerDisplayed() {
-                DebugStartupTrace.mark(this@MainActivity, "flutter UI no longer displayed")
-            }
-        })
-
         val methodChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             AppConstants.FLUTTER_METHOD_CHANNEL_FG
@@ -97,7 +77,6 @@ class MainActivity : FlutterFragmentActivity() {
 
         // Update self start status on flutter side
         methodChannel.invokeMethod("updateSelfStartStatus", isSelfStart)
-        DebugStartupTrace.mark(this, "configureFlutterEngine end")
         super.configureFlutterEngine(flutterEngine)
     }
 
