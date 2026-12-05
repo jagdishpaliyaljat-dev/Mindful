@@ -32,19 +32,40 @@ Future<void> initBgExecutorService() async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  /// Record startup milestones natively so a hang can be located from the
+  /// `mindful-startup-trace.txt` file in Downloads.
+  _trace("dart main start");
+
   /// Surface the complete build error (including the stack) instead of the
   /// default one-line red screen. This makes it possible to diagnose a failed
   /// build from a screenshot, in debug and release builds alike.
   ErrorWidget.builder = (details) => MindfulErrorScreen(details);
 
-  /// Initialize method channel and drift Database
-  await MethodChannelService.instance.init();
-  await DriftDbService.instance.init();
+  try {
+    /// Initialize method channel and drift Database
+    await MethodChannelService.instance.init();
+    _trace("method channel initialized");
 
-  /// Export stored crash logs before the UI is built. Logs survive app
-  /// updates, so this recovers the stack trace of a crash from a previous
-  /// build even when that build could not render its own UI.
-  await CrashLogService.instance.exportAllLogsToDownloads();
+    await DriftDbService.instance.init();
+    _trace("drift database initialized");
+
+    /// Export stored crash logs before the UI is built. Logs survive app
+    /// updates, so this recovers the stack trace of a crash from a previous
+    /// build even when that build could not render its own UI.
+    ///
+    /// Timed out on purpose: this diagnostic step must never block startup.
+    try {
+      await CrashLogService.instance
+          .exportAllLogsToDownloads()
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {}
+
+    _trace("stored crash logs export finished");
+  } catch (error, stack) {
+    /// Startup failed before the Flutter error handlers exist.
+    _trace("dart main failed: $error\n$stack");
+    rethrow;
+  }
 
   FlutterError.onError = (errorDetails) {
     _reportFatalError(
@@ -68,12 +89,24 @@ Future<void> main() async {
     overlays: [SystemUiOverlay.top],
   );
 
+  _trace("calling runApp");
+
   /// run main app
   runApp(
     const ProviderScope(
       child: MindfulApp(),
     ),
   );
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    _trace("first frame rendered");
+  });
+}
+
+/// Fire-and-forget startup trace. Never awaited, so a broken platform channel
+/// cannot delay or block startup.
+void _trace(String stage) {
+  unawaited(MethodChannelService.instance.traceStartup(stage));
 }
 
 /// Records an unhandled error in the app database and, in debug builds, also

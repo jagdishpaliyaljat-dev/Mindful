@@ -144,6 +144,18 @@ class MethodChannelService {
     }
   }
 
+  /// Appends a startup milestone to `mindful-startup-trace.txt` in Downloads.
+  ///
+  /// The trace is written from the native side, so it also records milestones
+  /// reached before Flutter renders anything.
+  Future<void> traceStartup(String stage) async {
+    try {
+      await _methodChannel.invokeMethod('traceStartup', stage);
+    } catch (_) {
+      // Tracing must never break startup.
+    }
+  }
+
   /// Retrieves a list of all launchable apps installed on the user's device.
   Future<List<AppInfo>> fetchDeviceAppsInfo() async {
     try {

@@ -24,6 +24,7 @@ import com.mindful.android.helpers.location.GeofenceHelper
 import com.mindful.android.helpers.location.LocationHelper
 import com.mindful.android.helpers.location.LocationLockHelper
 import com.mindful.android.helpers.storage.DebugCrashExporter
+import com.mindful.android.helpers.storage.DebugStartupTrace
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.helpers.usages.AppsUsageHelper.getAppsUsageForInterval
 import com.mindful.android.models.AppRestriction
@@ -105,6 +106,8 @@ class FgMethodCallHandler(
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        DebugStartupTrace.mark(context, "method: ${call.method}")
+
         when (call.method) {
             // ==============================================================================================================
             // ====================================== SYSTEM =================================================================
@@ -164,6 +167,11 @@ class FgMethodCallHandler(
                 val error = call.argument<String>("error") ?: ""
                 val stack = call.argument<String>("stack") ?: ""
                 result.success(DebugCrashExporter.export(context, error, stack))
+            }
+
+            "traceStartup" -> {
+                DebugStartupTrace.mark(context, call.arguments() ?: "")
+                result.success(true)
             }
 
             // ==============================================================================================================
