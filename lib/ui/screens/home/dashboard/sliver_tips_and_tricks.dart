@@ -29,16 +29,21 @@ class SliverTipsAndTricks extends StatefulWidget {
 
 class _SliverTipsAndTricksState extends State<SliverTipsAndTricks> {
   List<MapEntry<String, void Function(BuildContext)>> _randomTips = [];
+  TabControllerProvider? _tabControllerProvider;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (timeStamp) => setState(
-        () => _randomTips =
-            (_buildTips(context).entries.toList()..shuffle()).take(5).toList(),
-      ),
-    );
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    /// Resolve inherited widgets while dependencies are being updated instead
+    /// of from a delayed post-frame callback. Looking them up after the frame
+    /// can register a dependency on an element that is already deactivated.
+    _tabControllerProvider = TabControllerProvider.maybeOf(context);
+
+    if (_randomTips.isEmpty) {
+      _randomTips =
+          (_buildTips(context).entries.toList()..shuffle()).take(5).toList();
+    }
   }
 
   @override
@@ -75,7 +80,7 @@ class _SliverTipsAndTricksState extends State<SliverTipsAndTricks> {
             arguments: tab != null ? {"tab": tab} : null);
 
     void goToTab(DefaultHomeTab tab) =>
-        TabControllerProvider.maybeOf(ctx)?.animateToTab(tab.index);
+        _tabControllerProvider?.animateToTab(tab.index);
 
     return {
       /// Home screen

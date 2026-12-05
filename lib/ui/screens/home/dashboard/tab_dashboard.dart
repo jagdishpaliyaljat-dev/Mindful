@@ -44,6 +44,11 @@ class TabDashboard extends ConsumerWidget {
     final isUsageLoading =
         ref.watch(todaysAppsUsageProvider.select((v) => v.isLoading));
 
+    /// Resolve the tab controller during build. Looking it up from button
+    /// callbacks registers a dependency outside the build phase, which can
+    /// leave a stale dependent behind when the page is deactivated.
+    final tabControllerProvider = TabControllerProvider.maybeOf(context);
+
     return DefaultRefreshIndicator(
       onRefresh: () async => ref
           .read(todaysAppsUsageProvider.notifier)
@@ -101,7 +106,7 @@ class TabDashboard extends ConsumerWidget {
               ),
 
               /// Restrictions
-              ..._restrictions(context),
+              ..._restrictions(context, tabControllerProvider),
 
               /// Productivity
               ..._productivity(context),
@@ -123,7 +128,11 @@ class TabDashboard extends ConsumerWidget {
     );
   }
 
-  static List<Widget> _restrictions(BuildContext context) => [
+  static List<Widget> _restrictions(
+    BuildContext context,
+    TabControllerProvider? tabControllerProvider,
+  ) =>
+      [
         /// Restrictions
         ContentSectionHeader(
           title: context.locale.restrictions_heading,
@@ -135,7 +144,7 @@ class TabDashboard extends ConsumerWidget {
           leadingIcon: FluentIcons.app_title_20_regular,
           titleText: context.locale.apps_blocking_tile_title,
           subtitleText: context.locale.apps_blocking_tile_subtitle,
-          onPressed: () => TabControllerProvider.maybeOf(context)?.animateToTab(
+          onPressed: () => tabControllerProvider?.animateToTab(
             DefaultHomeTab.statistics.index,
           ),
         ),

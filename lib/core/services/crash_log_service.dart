@@ -11,6 +11,7 @@
  */
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:mindful/core/database/app_database.dart';
 import 'package:mindful/core/services/drift_db_service.dart';
@@ -49,7 +50,7 @@ class CrashLogService {
   }
 
   /// Create a [CrashLog] object from the provided information and stores it in the database
-  void recordCrashError(String error, String stackTrace) async {
+  Future<void> recordCrashError(String error, String stackTrace) async {
     /// Create log
     final crashLog = CrashLogsTableCompanion.insert(
       appVersion:
@@ -62,5 +63,42 @@ class CrashLogService {
     /// Insert log to database
     await DriftDbService.instance.driftDb.dynamicRecordsDao
         .insertCrashLog(crashLog);
+  }
+
+  /// Exports every stored crash log to the public Downloads directory.
+  ///
+  /// Should be called as early as possible during startup. Crash logs survive
+  /// app updates, so the stack trace of a crash from a previous build can be
+  /// recovered even when that build could not render its own UI.
+  Future<void> exportAllLogsToDownloads() async {
+    if (!kDebugMode) return;
+
+    try {
+      final logs = await DriftDbService.instance.driftDb.dynamicRecordsDao
+          .fetchCrashLogs();
+      if (logs.isEmpty) return;
+
+      final buffer = StringBuffer(
+        'Mindful stored crash logs (${logs.length} entries)\n',
+      );
+
+      for (final log in logs) {
+        buffer
+          ..writeln('=' * 72)
+          ..writeln('Version: ${log.appVersion}')
+          ..writeln('Time: ${log.timeStamp}')
+          ..writeln('Error: ${log.error}')
+          ..writeln('Stack trace:')
+          ..writeln(log.stackTrace)
+          ..writeln();
+      }
+
+      await MethodChannelService.instance.exportCrashLog(
+        error: 'Stored crash log history',
+        stack: buffer.toString(),
+      );
+    } catch (e) {
+      debugPrint('CrashLogService.exportAllLogsToDownloads() Error: $e');
+    }
   }
 }

@@ -126,6 +126,24 @@ class MethodChannelService {
   Future<bool> clearNativeCrashLogs() async =>
       await _methodChannel.invokeMethod('clearNativeCrashLogs');
 
+  /// Exports a crash report to the public Downloads directory so the full stack
+  /// trace stays readable even when the app UI is unusable.
+  Future<bool> exportCrashLog({
+    required String error,
+    required String stack,
+  }) async {
+    try {
+      return await _methodChannel.invokeMethod<bool>(
+            'exportCrashLog',
+            {"error": error, "stack": stack},
+          ) ??
+          false;
+    } catch (e) {
+      debugPrint("MethodChannelService.exportCrashLog() Error: $e");
+      return false;
+    }
+  }
+
   /// Retrieves a list of all launchable apps installed on the user's device.
   Future<List<AppInfo>> fetchDeviceAppsInfo() async {
     try {

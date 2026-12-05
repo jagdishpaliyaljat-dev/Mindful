@@ -117,55 +117,61 @@ class _ScaffoldShellState extends State<ScaffoldShell>
       extendBodyBehindAppBar: true,
       bottomNavigationBar: _haveMultiTabs ? _bottomNavBar() : null,
       body: AppBackground(
-        child: TabBarView(
+        /// The controller lives above [TabBarView] so it survives page
+        /// switches and keep-alive moves. When the provider is placed inside
+        /// each tab, deactivating a page can leave stale dependents on the
+        /// provider and trip Flutter's `_dependents.isEmpty` assertion.
+        child: TabControllerProvider(
           controller: _tabController,
-          physics: const BouncingScrollPhysics(),
-          children: List.generate(
-          widget.items.length,
-          (i) => NotificationListener<ScrollNotification>(
-            onNotification: (notification) {
-              if (notification is ScrollUpdateNotification) {
-                /// Add app bar offset if current scroll offset is from body
-                final currentOffset = notification.metrics.pixels +
-                    (notification.depth == 1 ? _appBarScrollOffSet.value : 0);
+          child: TabBarView(
+            controller: _tabController,
+            physics: const BouncingScrollPhysics(),
+            children: List.generate(
+              widget.items.length,
+              (i) => NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  if (notification is ScrollUpdateNotification) {
+                    /// Add app bar offset if current scroll offset is from body
+                    final currentOffset = notification.metrics.pixels +
+                        (notification.depth == 1
+                            ? _appBarScrollOffSet.value
+                            : 0);
 
-                /// Show/Hide bottom bar
-                if (currentOffset >= widget.appBarExpandedHeight &&
-                    (currentOffset >= _wholeScreenScrollOffSet + 1)) {
-                  _isBottomNavVisible.value = false;
-                } else if (currentOffset <= _wholeScreenScrollOffSet - 1) {
-                  _isBottomNavVisible.value = true;
-                }
+                    /// Show/Hide bottom bar
+                    if (currentOffset >= widget.appBarExpandedHeight &&
+                        (currentOffset >= _wholeScreenScrollOffSet + 1)) {
+                      _isBottomNavVisible.value = false;
+                    } else if (currentOffset <= _wholeScreenScrollOffSet - 1) {
+                      _isBottomNavVisible.value = true;
+                    }
 
-                /// Cache offset for whole screen
-                _wholeScreenScrollOffSet = currentOffset == 0
-                    ? _wholeScreenScrollOffSet
-                    : currentOffset;
+                    /// Cache offset for whole screen
+                    _wholeScreenScrollOffSet = currentOffset == 0
+                        ? _wholeScreenScrollOffSet
+                        : currentOffset;
 
-                /// Cache offset for just the app bar only
-                if (notification.depth == 0) {
-                  _appBarScrollOffSet.value = currentOffset == 0
-                      ? _appBarScrollOffSet.value
-                      : currentOffset;
-                }
-              }
-              return false;
-            },
-            child: NestedScrollView(
-              physics: const BouncingScrollPhysics(),
-              headerSliverBuilder: (_, innerBoxIsScrolled) =>
-                  [_sliverAppBar(i, innerBoxIsScrolled)],
-              body: TabControllerProvider(
-                controller: _tabController,
-                child: Padding(
-                  padding: widget.bodyPadding,
-                  child: widget.items[i].sliverBody,
+                    /// Cache offset for just the app bar only
+                    if (notification.depth == 0) {
+                      _appBarScrollOffSet.value = currentOffset == 0
+                          ? _appBarScrollOffSet.value
+                          : currentOffset;
+                    }
+                  }
+                  return false;
+                },
+                child: NestedScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  headerSliverBuilder: (_, innerBoxIsScrolled) =>
+                      [_sliverAppBar(i, innerBoxIsScrolled)],
+                  body: Padding(
+                    padding: widget.bodyPadding,
+                    child: widget.items[i].sliverBody,
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
