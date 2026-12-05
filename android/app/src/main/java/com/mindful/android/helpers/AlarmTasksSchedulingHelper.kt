@@ -17,6 +17,12 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import androidx.work.Data
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import com.mindful.android.AppConstants
 import com.mindful.android.generics.SafeServiceConnection
 import com.mindful.android.models.BedtimeSchedule
@@ -24,6 +30,7 @@ import com.mindful.android.models.NotificationSettings
 import com.mindful.android.receivers.alarm.BedtimeRoutineReceiver
 import com.mindful.android.receivers.alarm.BedtimeRoutineReceiver.Companion.EXTRA_BEDTIME_SETTINGS_JSON
 import com.mindful.android.receivers.alarm.MidnightResetReceiver
+import com.mindful.android.receivers.alarm.MidnightResetReceiver.MidnightResetWorker
 import com.mindful.android.receivers.alarm.NotificationBatchReceiver
 import com.mindful.android.receivers.alarm.NotificationBatchReceiver.Companion.EXTRA_NOTIFICATION_SETTINGS_JSON
 import com.mindful.android.receivers.alarm.NotificationBatchReceiver.NotificationBatchWorker
@@ -32,9 +39,15 @@ import com.mindful.android.utils.DateTimeUtils.todToTodayCal
 import com.mindful.android.utils.Utils
 import java.util.Calendar
 import java.util.Date
+import java.util.concurrent.TimeUnit
 
 /**
- * Helper class for scheduling alarm tasks related to bedtime routines and midnight resets.
+ * Schedules the time based tasks of the app.
+ *
+ * Non-critical tasks (midnight reset, notification batching, the bedtime
+ * heads-up alert) run through WorkManager so they never need the exact alarm
+ * permission and are batched by the OS. Only the bedtime start/stop actions,
+ * which enforce the routine, use exact alarms.
  */
 object AlarmTasksSchedulingHelper {
     private const val TAG = "Mindful.AlarmTasksSchedulingHelper"
@@ -42,50 +55,59 @@ object AlarmTasksSchedulingHelper {
     private const val BEDTIME_ROUTINE_ALARM_ID = 102
     private const val NOTIFICATION_BATCH_ALARM_ID = 103
 
+    // WorkManager names/tags for the non-critical tasks. These tasks do not
+    // need alarm-clock precision, so they run through WorkManager instead of
+    // exact alarms. That keeps them working without the exact alarm permission
+    // (and without waking the device at a precise moment).
+    private const val MIDNIGHT_RESET_WORK_NAME = "Mindful.MidnightReset"
+    private const val BEDTIME_ALERT_WORK_NAME = "Mindful.BedtimeAlert"
+    private const val BEDTIME_ALERT_WORK_TAG = "Mindful.BedtimeAlert"
+    private const val NOTIFICATION_BATCH_WORK_NAME = "Mindful.NotificationBatch"
+
 
     /**
-     * Schedules the midnight reset task if it is not already scheduled.
-     * Which will trigger at 12 midnight every day (with delay of 3 seconds).
+     * Schedules the daily midnight reset through WorkManager.
+     *
+     * Resetting the daily counters does not need second-level precision, so an
+     * inexact periodic work is enough and avoids the exact-alarm permission.
      *
      * @param context               The application context.
-     * @param checkBeforeScheduling Flag indicating whether to check if the task is already scheduled.
+     * @param checkBeforeScheduling Keep the existing schedule when the app is
+     *                              launched normally, realign it on boot.
      */
     fun scheduleMidnightResetTask(context: Context, checkBeforeScheduling: Boolean) {
-        if (checkBeforeScheduling) {
-            val intent =
-                Intent(context.applicationContext, MidnightResetReceiver::class.java).setAction(
-                    MidnightResetReceiver.ACTION_START_MIDNIGHT_RESET
-                )
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                MIDNIGHT_RESET_ALARM_ID,
-                intent,
-                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-            )
+        val appContext = context.applicationContext
 
-            if (pendingIntent != null) {
-                Log.d(TAG, "scheduleMidnightTask: Midnight reset task is already scheduled")
-                return
-            }
-        }
+        // Cancel the exact alarm left behind by older versions so the reset
+        // cannot run twice during the upgrade.
+        cancelExactAlarmTasks(
+            context = appContext,
+            receiverClass = MidnightResetReceiver::class.java,
+            requestCode = MIDNIGHT_RESET_ALARM_ID,
+            intentActions = listOf(MidnightResetReceiver.ACTION_START_MIDNIGHT_RESET),
+        )
 
         val cal = Calendar.getInstance()
         cal[Calendar.HOUR_OF_DAY] = 0
         cal[Calendar.MINUTE] = 0
         cal[Calendar.SECOND] = 3 // For safe side
+        cal[Calendar.MILLISECOND] = 0
         cal.add(Calendar.DATE, 1)
 
-        scheduleOrUpdateExactAlarmTask(
-            context = context,
-            receiverClass = MidnightResetReceiver::class.java,
-            intentAction = MidnightResetReceiver.ACTION_START_MIDNIGHT_RESET,
-            requestCode = MIDNIGHT_RESET_ALARM_ID,
-            epochTimeMs = cal.timeInMillis
+        val delayMs = (cal.timeInMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+
+        val request = PeriodicWorkRequestBuilder<MidnightResetWorker>(24, TimeUnit.HOURS)
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .addTag(MIDNIGHT_RESET_WORK_NAME)
+            .build()
+
+        WorkManager.getInstance(appContext).enqueueUniquePeriodicWork(
+            MIDNIGHT_RESET_WORK_NAME,
+            if (checkBeforeScheduling) ExistingPeriodicWorkPolicy.KEEP
+            else ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
+            request,
         )
-        Log.d(
-            TAG,
-            "scheduleMidnightTask: Midnight reset task scheduled successfully for " + cal.time
-        )
+        Log.d(TAG, "scheduleMidnightResetTask: Midnight reset work scheduled in ${delayMs}ms")
     }
 
     /**
@@ -113,16 +135,20 @@ object AlarmTasksSchedulingHelper {
             endTimeMs += AppConstants.ONE_DAY_IN_MS
         }
 
-        // If alert time is in future
+        // The heads-up notification is not time critical, so it runs through
+        // WorkManager. Bedtime start/stop below stay as exact alarms because
+        // they enforce the routine and a 15 minute delay would be noticeable.
+        cancelExactAlarmTasks(
+            context = context.applicationContext,
+            receiverClass = BedtimeRoutineReceiver::class.java,
+            requestCode = BEDTIME_ROUTINE_ALARM_ID,
+            intentActions = listOf(BedtimeRoutineReceiver.ACTION_ALERT_BEDTIME),
+        )
         if (alertTimeMs > nowInMs) {
-            scheduleOrUpdateExactAlarmTask(
-                context = context,
-                receiverClass = BedtimeRoutineReceiver::class.java,
-                intentAction = BedtimeRoutineReceiver.ACTION_ALERT_BEDTIME,
-                epochTimeMs = alertTimeMs,
-                requestCode = BEDTIME_ROUTINE_ALARM_ID,
-                extraMap = extraMap,
-            )
+            scheduleBedtimeAlertWork(context, jsonBedtimeSettings, alertTimeMs)
+        } else {
+            WorkManager.getInstance(context.applicationContext)
+                .cancelAllWorkByTag(BEDTIME_ALERT_WORK_TAG)
         }
 
         // Bedtime start and stop tasks
@@ -152,6 +178,31 @@ object AlarmTasksSchedulingHelper {
         )
     }
 
+    private fun scheduleBedtimeAlertWork(
+        context: Context,
+        jsonBedtimeSettings: String,
+        epochTimeMs: Long,
+    ) {
+        val delayMs = (epochTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
+        val request = OneTimeWorkRequestBuilder<BedtimeRoutineReceiver.BedtimeRoutineWorker>()
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .addTag(BEDTIME_ALERT_WORK_TAG)
+            .setInputData(
+                Data.Builder()
+                    .putString("action", BedtimeRoutineReceiver.ACTION_ALERT_BEDTIME)
+                    .putString(EXTRA_BEDTIME_SETTINGS_JSON, jsonBedtimeSettings)
+                    .build()
+            )
+            .build()
+
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            BEDTIME_ALERT_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+        Log.d(TAG, "scheduleBedtimeAlertWork: Bedtime alert work scheduled in ${delayMs}ms")
+    }
+
 
     /**
      * Cancels both scheduled start and stop bedtime routine tasks.
@@ -159,7 +210,7 @@ object AlarmTasksSchedulingHelper {
      * @param context The application context.
      */
     fun cancelBedtimeRoutineTasks(context: Context) {
-        // Cancel the alarms
+        // Cancel the exact start/stop alarms
         cancelExactAlarmTasks(
             context = context,
             receiverClass = BedtimeRoutineReceiver::class.java,
@@ -170,6 +221,10 @@ object AlarmTasksSchedulingHelper {
                 BedtimeRoutineReceiver.ACTION_STOP_BEDTIME
             ),
         )
+
+        // Cancel the WorkManager driven alert
+        WorkManager.getInstance(context.applicationContext)
+            .cancelAllWorkByTag(BEDTIME_ALERT_WORK_TAG)
 
         // Let service know
         runCatching {
@@ -194,8 +249,20 @@ object AlarmTasksSchedulingHelper {
      * @param jsonNotificationSettings The json of Notification Settings.
      */
     fun scheduleNotificationBatchTask(context: Context, jsonNotificationSettings: String) {
+        val appContext = context.applicationContext
         val settings = NotificationSettings.fromJson(jsonNotificationSettings)
-        if (settings.schedules.isEmpty()) return
+        if (settings.schedules.isEmpty()) {
+            cancelNotificationBatchTask(appContext)
+            return
+        }
+
+        // Remove any exact alarm left behind by older versions.
+        cancelExactAlarmTasks(
+            context = appContext,
+            receiverClass = NotificationBatchReceiver::class.java,
+            requestCode = NOTIFICATION_BATCH_ALARM_ID,
+            intentActions = listOf(NotificationBatchReceiver.ACTION_PUSH_BATCH),
+        )
 
         val now = System.currentTimeMillis()
         var nextAlarmTimeMs: Long? = null
@@ -210,25 +277,30 @@ object AlarmTasksSchedulingHelper {
         }
 
         // If no future TOD, schedule for the first TOD of the next day
-        nextAlarmTimeMs = nextAlarmTimeMs
+        val nextTimeMs = nextAlarmTimeMs
             ?: (todToTodayCal(settings.schedules[0].todMinutes).timeInMillis + AppConstants.ONE_DAY_IN_MS)
 
+        val delayMs = (nextTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
+        val request = OneTimeWorkRequestBuilder<NotificationBatchWorker>()
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .setInputData(
+                Data.Builder()
+                    .putString(EXTRA_NOTIFICATION_SETTINGS_JSON, jsonNotificationSettings)
+                    .build()
+            )
+            .build()
 
-        scheduleOrUpdateExactAlarmTask(
-            context = context,
-            receiverClass = NotificationBatchReceiver::class.java,
-            intentAction = NotificationBatchReceiver.ACTION_PUSH_BATCH,
-            requestCode = NOTIFICATION_BATCH_ALARM_ID,
-            epochTimeMs = nextAlarmTimeMs,
-            extraMap = mapOf(
-                EXTRA_NOTIFICATION_SETTINGS_JSON to jsonNotificationSettings
-            ),
+        // REPLACE drops any batch left over from an older schedule. Calling it
+        // from the worker is safe: WorkManager cancels the running spec first
+        // and only then inserts the next one.
+        WorkManager.getInstance(appContext).enqueueUniqueWork(
+            NOTIFICATION_BATCH_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request,
         )
         Log.d(
             TAG,
-            "scheduleNotificationBatchTask: Notification batch task scheduled successfully for " + Date(
-                nextAlarmTimeMs
-            )
+            "scheduleNotificationBatchTask: Notification batch work scheduled in ${delayMs}ms"
         )
     }
 
@@ -238,9 +310,12 @@ object AlarmTasksSchedulingHelper {
      * @param context The application context.
      */
     fun cancelNotificationBatchTask(context: Context) {
+        val appContext = context.applicationContext
+        WorkManager.getInstance(appContext).cancelUniqueWork(NOTIFICATION_BATCH_WORK_NAME)
+
         cancelExactAlarmTasks(
-            context = context,
-            receiverClass = NotificationBatchWorker::class.java,
+            context = appContext,
+            receiverClass = NotificationBatchReceiver::class.java,
             requestCode = NOTIFICATION_BATCH_ALARM_ID,
             intentActions = listOf(NotificationBatchReceiver.ACTION_PUSH_BATCH)
         )
@@ -280,14 +355,19 @@ object AlarmTasksSchedulingHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (alarmManager.canScheduleExactAlarms()) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    epochTimeMs,
-                    pendingIntent
-                )
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            // Without the exact-alarm permission setExactAndAllowWhileIdle()
+            // throws, which used to silently skip bedtime start/stop entirely.
+            // An inexact idle-aware alarm still keeps the routine working.
+            Log.w(
+                TAG,
+                "scheduleOrUpdateExactAlarmTask: Exact alarm permission missing, scheduling inexact"
+            )
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                epochTimeMs,
+                pendingIntent
+            )
         } else {
             alarmManager.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
@@ -314,13 +394,15 @@ object AlarmTasksSchedulingHelper {
 
         for (action in intentActions) {
             val intent = Intent(context.applicationContext, receiverClass).setAction(action)
+            // FLAG_NO_CREATE returns null when this version never scheduled the
+            // alarm, so no orphan PendingIntent is created just to cancel it.
             val pendingIntent = PendingIntent.getBroadcast(
                 context,
                 requestCode,
                 intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
             )
-            alarmManager.cancel(pendingIntent)
+            pendingIntent?.let { alarmManager.cancel(it) }
         }
     }
 }

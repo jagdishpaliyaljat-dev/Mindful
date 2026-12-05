@@ -23,7 +23,6 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.mindful.android.generics.SafeServiceConnection
-import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleMidnightResetTask
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.services.accessibility.MindfulAccessibilityService
 import com.mindful.android.services.accessibility.MindfulAccessibilityService.Companion.ACTION_MIDNIGHT_ACCESSIBILITY_RESET
@@ -77,6 +76,20 @@ class MidnightResetReceiver : BroadcastReceiver() {
 
         override fun doWork(): Result {
             try {
+                // Trigger the Flutter background task (usage backup) that the
+                // alarm receiver used to enqueue alongside this worker.
+                WorkManager.getInstance(context).enqueueUniqueWork(
+                    "Mindful.MidnightResetReceiver.FlutterBg",
+                    ExistingWorkPolicy.KEEP,
+                    OneTimeWorkRequest
+                        .Builder(FlutterBgExecutionWorker::class.java)
+                        .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                        .setInputData(
+                            Data.Builder().putString(FLUTTER_TASK_ID, "onMidnightReset")
+                                .build()
+                        ).build()
+                )
+
                 // Let tracking service know about midnight reset
                 mTrackerServiceConn.setOnConnectedCallback { service: MindfulTrackerService -> service.onMidnightReset() }
                 mTrackerServiceConn.bindService()
@@ -100,9 +113,8 @@ class MidnightResetReceiver : BroadcastReceiver() {
                 SharedPrefsHelper.insertCrashLogToPrefs(context, e)
                 return Result.failure()
             } finally {
-                // Unbind service and schedule task for the next day
+                // Periodic work reschedules itself, just unbind the service
                 mTrackerServiceConn.unBindService()
-                scheduleMidnightResetTask(context, false)
             }
         }
     }
