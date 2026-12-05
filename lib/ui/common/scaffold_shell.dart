@@ -10,8 +10,10 @@
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:mindful/config/app_constants.dart';
+import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/config/navigation/app_routes.dart';
 import 'package:mindful/core/extensions/ext_build_context.dart';
 import 'package:mindful/core/extensions/ext_num.dart';
@@ -239,6 +241,16 @@ class _ScaffoldShellState extends State<ScaffoldShell>
     );
   }
 
+  void _selectTab(int index) {
+    if (index == _selectedTabIndex) return;
+    HapticFeedback.selectionClick();
+    _tabController.animateTo(
+      index,
+      duration: AppConstants.defaultAnimDuration,
+      curve: AppConstants.defaultCurve,
+    );
+  }
+
   Widget _bottomNavBar() {
     final scheme = Theme.of(context).colorScheme;
     final bottomInset = MediaQuery.of(context).padding.bottom;
@@ -256,49 +268,158 @@ class _ScaffoldShellState extends State<ScaffoldShell>
         padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + bottomInset),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                scheme.surfaceContainerHigh.withValues(alpha: 0.96),
+                scheme.surfaceContainer.withValues(alpha: 0.92),
+              ],
+            ),
             borderRadius: BorderRadius.circular(26),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: Colors.white.withValues(alpha: 0.10),
             ),
             boxShadow: [
               BoxShadow(
-                color: scheme.primary.withValues(alpha: 0.18),
-                blurRadius: 32,
-                spreadRadius: -8,
-                offset: const Offset(0, 14),
+                color: Colors.black.withValues(alpha: 0.32),
+                blurRadius: 30,
+                spreadRadius: -12,
+                offset: const Offset(0, 16),
+              ),
+              BoxShadow(
+                color: scheme.primary.withValues(alpha: 0.20),
+                blurRadius: 36,
+                spreadRadius: -10,
+                offset: const Offset(0, 12),
               ),
             ],
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(26),
-            child: NavigationBar(
-              selectedIndex: _selectedTabIndex,
-              animationDuration: AppConstants.defaultAnimDuration,
-              backgroundColor: Colors.transparent,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              onDestinationSelected: (index) => _tabController.animateTo(
-                index,
-                duration: AppConstants.defaultAnimDuration,
-                curve: AppConstants.defaultCurve,
-              ),
-              destinations: widget.items.map((e) {
-                final title = e.titleText!;
-                final trimmedTitle =
-                    title.length >= 14 ? "${title.substring(0, 9)}..." : title;
-
-                return NavigationDestination(
-                  label: trimmedTitle,
-                  icon: Icon(e.icon),
-                  selectedIcon: Icon(e.filledIcon).animate().scale(
-                        begin: const Offset(0.5, 0.5),
-                        end: const Offset(1.05, 1.05),
-                        curve: Curves.elasticOut,
-                        duration: 1.seconds,
+            child: Stack(
+              children: [
+                /// Subtle top sheen for a glassy premium edge
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.white.withValues(alpha: 0),
+                          Colors.white.withValues(alpha: 0.22),
+                          Colors.white.withValues(alpha: 0),
+                        ],
                       ),
-                );
-              }).toList(),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  child: Row(
+                    children: List.generate(widget.items.length, (index) {
+                      final item = widget.items[index];
+                      final title = item.titleText!;
+                      final trimmedTitle = title.length >= 14
+                          ? "${title.substring(0, 9)}..."
+                          : title;
+
+                      return _DockItem(
+                        icon: item.icon,
+                        filledIcon: item.filledIcon,
+                        label: trimmedTitle,
+                        selected: index == _selectedTabIndex,
+                        onTap: () => _selectTab(index),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockItem extends StatelessWidget {
+  const _DockItem({
+    required this.icon,
+    required this.filledIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final IconData filledIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
+            height: 54,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  width: selected ? 48 : 36,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    gradient: selected ? AppTheme.primaryGradient : null,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: selected
+                        ? AppTheme.glow(AppTheme.violet, opacity: 0.5)
+                        : null,
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 240),
+                    switchInCurve: Curves.easeOutBack,
+                    switchOutCurve: Curves.easeIn,
+                    transitionBuilder: (child, animation) => ScaleTransition(
+                      scale: animation,
+                      child: FadeTransition(opacity: animation, child: child),
+                    ),
+                    child: Icon(
+                      selected ? filledIcon : icon,
+                      key: ValueKey<bool>(selected),
+                      size: selected ? 20 : 21,
+                      color: selected
+                          ? Colors.white
+                          : scheme.onSurfaceVariant.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                StyledText(
+                  label,
+                  fontSize: 9.5,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  letterSpacing: 0.1,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                ),
+              ],
             ),
           ),
         ),
