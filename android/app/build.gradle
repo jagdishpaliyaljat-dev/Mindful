@@ -92,9 +92,11 @@ android {
         }
 
         profile {
-            // app_links library is causing error so commenting it out
-            // applicationIdSuffix ".profile"
-            resValue "string", "app_name", "Mindful Profile"
+            // Profile builds are AOT compiled like release, so they are much
+            // smaller and smoother than debug builds. They share the debug
+            // package id so they can replace a debug install in place.
+            applicationIdSuffix ".debug"
+            resValue "string", "app_name", "Mindful Aurora"
             signingConfig System.getenv("KEYSTORE_FILE") != null ? signingConfigs.release : signingConfigs.debug
         }
     }

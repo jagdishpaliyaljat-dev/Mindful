@@ -41,13 +41,16 @@ jobs:
       - name: Flutter pub get
         run: flutter pub get
 
-      - name: Build debug APK
-        run: flutter build apk --debug
+      # A profile build is AOT compiled, so it ships without the ~85 MB
+      # kernel_blob.bin that makes debug APKs huge. It keeps the `.debug`
+      # application id, so it installs over an existing debug build.
+      - name: Build profile APK
+        run: flutter build apk --profile --target-platform android-arm64
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mindful-debug-apk
+          name: mindful-apk
           path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
           retention-days: 14
