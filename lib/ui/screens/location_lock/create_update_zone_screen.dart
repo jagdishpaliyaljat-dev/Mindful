@@ -11,10 +11,12 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/core/extensions/ext_build_context.dart';
 import 'package:mindful/core/extensions/ext_num.dart';
 import 'package:mindful/core/extensions/ext_widget.dart';
+import 'package:mindful/core/services/method_channel_service.dart';
 import 'package:mindful/models/location_zone.dart';
 import 'package:mindful/providers/restrictions/location_lock_provider.dart';
 import 'package:mindful/ui/common/content_section_header.dart';
@@ -25,6 +27,7 @@ import 'package:mindful/ui/common/scaffold_shell.dart';
 import 'package:mindful/ui/common/sliver_distracting_apps_list.dart';
 import 'package:mindful/ui/common/sliver_tabs_bottom_padding.dart';
 import 'package:mindful/ui/common/styled_text.dart';
+import 'package:mindful/ui/screens/location_lock/location_map_picker.dart';
 
 /// Create / edit a saved place for the location based lock system.
 class CreateUpdateZoneScreen extends ConsumerStatefulWidget {
@@ -92,6 +95,15 @@ class _CreateUpdateZoneScreenState
     }
   }
 
+  Future<void> _openInMaps() async {
+    if (!_hasLocation) return;
+
+    final label = Uri.encodeComponent(_nameController.text.trim());
+    await MethodChannelService.instance.launchUrl(
+      "geo:$_latitude,$_longitude?q=$_latitude,$_longitude($label)",
+    );
+  }
+
   Future<void> _save() async {
     final name = _nameController.text.trim();
 
@@ -151,10 +163,16 @@ class _CreateUpdateZoneScreenState
               _LocationPickerCard(
                 latitude: _latitude,
                 longitude: _longitude,
+                radiusMeters: _radiusMeters,
                 isLocating: _isLocating,
                 finePermission: permissions.fine,
                 backgroundPermission: permissions.background,
+                onLocationPicked: (LatLng point) => setState(() {
+                  _latitude = point.latitude;
+                  _longitude = point.longitude;
+                }),
                 onUseCurrentLocation: _isLocating ? null : _useCurrentLocation,
+                onOpenMaps: _hasLocation ? _openInMaps : null,
                 onRequestPermission: () =>
                     ref.read(locationLockProvider.notifier).requestPermission(),
                 onOpenSettings: () =>
@@ -316,20 +334,26 @@ class _LocationPickerCard extends StatelessWidget {
   const _LocationPickerCard({
     required this.latitude,
     required this.longitude,
+    required this.radiusMeters,
     required this.isLocating,
     required this.finePermission,
     required this.backgroundPermission,
+    required this.onLocationPicked,
     required this.onUseCurrentLocation,
+    required this.onOpenMaps,
     required this.onRequestPermission,
     required this.onOpenSettings,
   });
 
   final double? latitude;
   final double? longitude;
+  final int radiusMeters;
   final bool isLocating;
   final bool finePermission;
   final bool backgroundPermission;
+  final ValueChanged<LatLng> onLocationPicked;
   final VoidCallback? onUseCurrentLocation;
+  final VoidCallback? onOpenMaps;
   final VoidCallback onRequestPermission;
   final VoidCallback onOpenSettings;
 
@@ -418,7 +442,22 @@ class _LocationPickerCard extends StatelessWidget {
               ),
             ],
           ),
-          16.vBox,
+          14.vBox,
+
+          /// Pick the place directly on the map, or use the current location.
+          LocationMapPicker(
+            latitude: latitude,
+            longitude: longitude,
+            radiusMeters: radiusMeters,
+            onChanged: onLocationPicked,
+          ),
+          8.vBox,
+          StyledText(
+            "Drag the map to move the pin to this place.",
+            color: white.withValues(alpha: 0.55),
+            fontSize: 10.5,
+          ),
+          12.vBox,
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
@@ -450,6 +489,22 @@ class _LocationPickerCard extends StatelessWidget {
               ),
             ),
           ),
+          if (onOpenMaps != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onOpenMaps,
+                icon: const Icon(FluentIcons.map_20_regular, size: 16),
+                label: const Text("Open in Maps"),
+                style: TextButton.styleFrom(
+                  foregroundColor: white.withValues(alpha: 0.8),
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
           if (!finePermission) ...[
             10.vBox,
             _PermissionHint(
