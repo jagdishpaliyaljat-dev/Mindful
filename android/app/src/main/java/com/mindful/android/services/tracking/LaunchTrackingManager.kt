@@ -25,8 +25,16 @@ class LaunchTrackingManager(
     companion object {
         private const val TAG = "Mindful.LaunchTrackingManager"
 
-        // Interval for tracking app launches in milliseconds
-        private const val TIMER_RATE: Long = 750
+        /**
+         * Accessibility events (TrackingManager -> ACTION_NEW_APP_LAUNCHED) are the
+         * primary source for app launches. Polling is only used when the
+         * accessibility service is unavailable, so a slower interval is enough and
+         * saves a lot of battery compared to the old 750 ms poll.
+         */
+        private const val FALLBACK_POLL_INTERVAL_MS: Long = 2000L
+
+        /** Lookback used to find the app that is currently in the foreground. */
+        private const val ACTIVE_APP_LOOKBACK_MS: Long = 6 * 60 * 60 * 1000L
     }
 
     private val executorService: ScheduledExecutorService = Executors.newScheduledThreadPool(2)
@@ -48,7 +56,7 @@ class LaunchTrackingManager(
 
     private var lastUsageQueryTimestamp = System.currentTimeMillis()
     private var lastLaunchedApp = ""
-    private var activeApps = mutableListOf<String>()
+    private val activeApps = LinkedHashSet<String>()
 
     init {
         // Register receivers
@@ -66,21 +74,27 @@ class LaunchTrackingManager(
         isManualTrackingOn =
             !Utils.isServiceRunning(context, MindfulAccessibilityService::class.java)
 
-        // Start tracking manually only if accessibility is not running
+        // Start tracking manually only if accessibility is not running.
+        // When accessibility is active, TYPE_WINDOW_STATE_CHANGED events are the
+        // primary (and battery-free) way of detecting app launches.
         if (isManualTrackingOn) {
             // First cancel earlier task if already not cancelled
             periodicTaskHandle?.cancel(true)
 
-            // Schedule new task
+            // Schedule new fallback task
             periodicTaskHandle = executorService.scheduleWithFixedDelay(
                 { findLaunchedApp() },
                 0L,
-                TIMER_RATE,
+                FALLBACK_POLL_INTERVAL_MS,
                 TimeUnit.MILLISECONDS
             )
         }
 
-        Log.d(TAG, "onDeviceUnlocked: Usage tracking started (isManual=$isManualTrackingOn)")
+        Log.d(
+            TAG,
+            "onDeviceUnlocked: Usage tracking started " +
+                    "(manualFallback=$isManualTrackingOn, interval=${FALLBACK_POLL_INTERVAL_MS}ms)"
+        )
         executorService.submit { invokeNewAppLaunched(lastLaunchedApp) }
     }
 
@@ -99,6 +113,7 @@ class LaunchTrackingManager(
      * Detect if any app is opened using usage states.
      * @param msInPastFromLastCheck  past millis from the last check
      */
+    @Synchronized
     @WorkerThread
     private fun findLaunchedApp(msInPastFromLastCheck: Long = 0L) {
         // Initialize usage states manager
@@ -118,10 +133,13 @@ class LaunchTrackingManager(
             while (it.hasNextEvent()) {
                 it.getNextEvent(currentEvent)
 
-                val packageName = currentEvent.packageName
+                val packageName = currentEvent.packageName ?: continue
                 when (currentEvent.eventType) {
-                    UsageEvents.Event.ACTIVITY_RESUMED,
-                        -> activeApps.add(packageName)
+                    UsageEvents.Event.ACTIVITY_RESUMED -> {
+                        // Keep the set ordered by most recently resumed app
+                        activeApps.remove(packageName)
+                        activeApps.add(packageName)
+                    }
 
                     UsageEvents.Event.ACTIVITY_PAUSED,
                     UsageEvents.Event.ACTIVITY_STOPPED,
@@ -132,11 +150,13 @@ class LaunchTrackingManager(
             }
         }
 
-        activeApps.firstOrNull()?.let {
-            if (lastLaunchedApp == it) return
-            invokeNewAppLaunched(it)
+        // Most recently resumed app is the one currently in the foreground
+        val currentApp = activeApps.lastOrNull()
+        if (currentApp != null && currentApp != lastLaunchedApp) {
+            invokeNewAppLaunched(currentApp)
         }
-        Log.d(TAG, "findLaunchedApp: Opened app:$lastLaunchedApp Active apps: $activeApps ")
+
+        Log.d(TAG, "findLaunchedApp: Opened app: $lastLaunchedApp Active apps: $activeApps ")
     }
 
     /**
@@ -166,7 +186,7 @@ class LaunchTrackingManager(
      * Show overlay if that app is marked as distracting bedtime app.
      */
     fun detectActiveAppForBedtime() {
-        findLaunchedApp(6 * 60 * 60 * 1000)
+        findLaunchedApp(ACTIVE_APP_LOOKBACK_MS)
     }
 
     fun dispose() {

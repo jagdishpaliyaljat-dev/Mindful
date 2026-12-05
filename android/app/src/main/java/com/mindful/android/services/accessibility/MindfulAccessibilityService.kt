@@ -136,23 +136,37 @@ class MindfulAccessibilityService : AccessibilityService(), OnSharedPreferenceCh
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         try {
+            val eventType = event.eventType
             // If not desired event or executor is shutdown, then just return
-            if (!desiredEvents.contains(event.eventType) || executorService.isShutdown) return
+            if (!desiredEvents.contains(eventType) || executorService.isShutdown) return
+
+            val eventPackageName = event.packageName?.toString().orEmpty()
+            val shouldBlock = shouldBlockContent()
+
+            // Scroll events are only useful for content blocking
+            if (eventType == TYPE_VIEW_SCROLLED && !shouldBlock) return
 
             executorService.submit {
+                // The event's package is enough to track the foreground app.
+                // Avoid touching rootInActiveWindow here unless we actually need
+                // the node for content blocking, which saves a lot of work.
+                if (eventPackageName.isNotEmpty()) {
+                    trackingManager.onNewEvent(eventPackageName)
+                }
+
+                if (!shouldBlock) return@submit
+
                 // Determine package and event source node
-                val eventPackageName = event.packageName.toString()
                 val node = if (eventPackageName == REDDIT_PACKAGE) event.source
                 else rootInActiveWindow ?: event.source
 
                 node?.let {
-                    // Broadcast event
-                    trackingManager.onNewEvent("${it.packageName}")
+                    val nodePackage = it.packageName?.toString().orEmpty()
+                    val targetPackage = nodePackage.ifEmpty { eventPackageName }
 
-                    // Only process if any of the content is blocked
-                    if (shouldBlockContent()) {
+                    if (targetPackage.isNotEmpty()) {
                         processEventInBackground(
-                            packageName = eventPackageName,
+                            packageName = targetPackage,
                             node = it,
                             wellBeing = wellbeing.copy()
                         )

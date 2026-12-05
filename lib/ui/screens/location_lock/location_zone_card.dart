@@ -74,8 +74,7 @@ class LocationZoneCard extends ConsumerWidget {
             ],
           ),
           borderColor: accent.withValues(alpha: enabled ? 0.40 : 0.14),
-          onPressed:
-              enabled ? () => _openEditor(context) : () => _openEditor(context),
+          onPressed: () => _openEditor(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
