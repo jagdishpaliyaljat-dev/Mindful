@@ -11,3 +11,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# The debug keystore is intentionally committed so every CI build is signed
+# with the same key and debug builds can update each other in place.
+!app/debug.keystore
