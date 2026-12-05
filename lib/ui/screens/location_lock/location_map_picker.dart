@@ -45,6 +45,10 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
   final MapController _mapController = MapController();
   late LatLng _center;
 
+  /// Whether the camera moved because of a user action. Used so that
+  /// programmatic moves (like the initial layout) never silently set a place.
+  bool _userMoved = false;
+
   @override
   void initState() {
     super.initState();
@@ -80,14 +84,25 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
   }
 
   void _handlePositionChanged(MapCamera camera, bool hasGesture) {
+    if (hasGesture) _userMoved = true;
     if (camera.center == _center) return;
     setState(() => _center = camera.center);
   }
 
   void _handleMapEvent(MapEvent event) {
+    if (!_userMoved) return;
+
     if (event is MapEventMoveEnd || event is MapEventFlingAnimationEnd) {
+      _userMoved = false;
       widget.onChanged(_center);
     }
+  }
+
+  void _handleTap(TapPosition _, LatLng point) {
+    _userMoved = true;
+    try {
+      _mapController.move(point, _mapController.camera.zoom);
+    } catch (_) {}
   }
 
   void _zoomBy(double delta) {
@@ -119,6 +134,7 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
                 maxZoom: 19,
                 onPositionChanged: _handlePositionChanged,
                 onMapEvent: _handleMapEvent,
+                onTap: _handleTap,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),
