@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/core/extensions/ext_num.dart';
 import 'package:mindful/core/extensions/ext_widget.dart';
+import 'package:mindful/core/services/method_channel_service.dart';
 import 'package:mindful/core/utils/widget_utils.dart';
 import 'package:mindful/providers/restrictions/location_lock_provider.dart';
 import 'package:mindful/ui/common/content_section_header.dart';
@@ -41,6 +42,7 @@ class _LocationLockScreenState extends ConsumerState<LocationLockScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    MethodChannelService.instance.trace("LocationLockScreen.initState");
   }
 
   @override
@@ -57,6 +59,7 @@ class _LocationLockScreenState extends ConsumerState<LocationLockScreen>
   }
 
   void _openNewZone() {
+    MethodChannelService.instance.trace("LocationLockScreen.openNewZone");
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => const CreateUpdateZoneScreen(),

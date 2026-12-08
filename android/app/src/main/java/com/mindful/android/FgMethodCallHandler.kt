@@ -23,6 +23,7 @@ import com.mindful.android.helpers.device.PermissionsHelper
 import com.mindful.android.helpers.location.GeofenceHelper
 import com.mindful.android.helpers.location.LocationHelper
 import com.mindful.android.helpers.location.LocationLockHelper
+import com.mindful.android.helpers.storage.DebugTrace
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import com.mindful.android.helpers.usages.AppsUsageHelper.getAppsUsageForInterval
 import com.mindful.android.models.AppRestriction
@@ -156,6 +157,15 @@ class FgMethodCallHandler(
 
             "clearNativeCrashLogs" -> {
                 SharedPrefsHelper.clearCrashLogs(context)
+                result.success(true)
+            }
+
+            "trace" -> {
+                DebugTrace.append(
+                    context,
+                    "mindful-trace.txt",
+                    call.arguments<String>() ?: "",
+                )
                 result.success(true)
             }
 

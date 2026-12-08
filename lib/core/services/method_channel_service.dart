@@ -126,6 +126,13 @@ class MethodChannelService {
   Future<bool> clearNativeCrashLogs() async =>
       await _methodChannel.invokeMethod('clearNativeCrashLogs');
 
+  /// Diagnostic only: appends a line to `mindful-trace.txt` in Downloads.
+  Future<void> trace(String stage) async {
+    try {
+      await _methodChannel.invokeMethod('trace', stage);
+    } catch (_) {}
+  }
+
   /// Retrieves a list of all launchable apps installed on the user's device.
   Future<List<AppInfo>> fetchDeviceAppsInfo() async {
     try {

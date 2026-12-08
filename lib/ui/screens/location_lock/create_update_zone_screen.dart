@@ -64,6 +64,8 @@ class _CreateUpdateZoneScreenState
     _longitude = zone?.longitude;
     _radiusMeters = zone?.radiusMeters ?? 300;
     _lockOnEnter = zone?.lockOnEnter ?? true;
+
+    MethodChannelService.instance.trace("CreateZone.initState");
   }
 
   @override
@@ -453,7 +455,7 @@ class _LocationPickerCard extends StatelessWidget {
           ),
           8.vBox,
           StyledText(
-            "Drag or tap the map to move the pin to this place.  ·  v4",
+            "Drag or tap the map to move the pin to this place.  ·  v5",
             color: white.withValues(alpha: 0.55),
             fontSize: 10.5,
           ),

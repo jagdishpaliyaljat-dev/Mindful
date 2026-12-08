@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/core/extensions/ext_num.dart';
+import 'package:mindful/core/services/method_channel_service.dart';
 
 /// Interactive map used to pick the location of a saved place.
 ///
@@ -58,6 +59,7 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
     super.initState();
     _center = _widgetCenter();
     _zoom = widget.latitude != null && widget.longitude != null ? 15 : 5;
+    MethodChannelService.instance.trace("MapPicker.initState zoom=$_zoom");
   }
 
   LatLng _widgetCenter() {

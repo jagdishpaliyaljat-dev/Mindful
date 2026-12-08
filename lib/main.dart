@@ -8,6 +8,8 @@
  *
  */
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -67,6 +69,14 @@ Future<void> main() async {
     const ProviderScope(
       child: MindfulApp(),
     ),
+  );
+
+  /// Diagnostic heartbeat: if the Dart UI thread freezes, these lines stop
+  /// while the native watchdog reports whether the Android main thread is
+  /// blocked. Together they say which side of the bridge hung.
+  Timer.periodic(
+    const Duration(seconds: 5),
+    (_) => MethodChannelService.instance.trace("heartbeat"),
   );
 }
 

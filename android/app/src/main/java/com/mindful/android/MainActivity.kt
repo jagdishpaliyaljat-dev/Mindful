@@ -17,6 +17,8 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import com.mindful.android.helpers.AlarmTasksSchedulingHelper.scheduleMidnightResetTask
 import com.mindful.android.helpers.device.NotificationHelper
+import com.mindful.android.helpers.storage.DebugHangWatchdog
+import com.mindful.android.helpers.storage.DebugTrace
 import com.mindful.android.helpers.storage.SharedPrefsHelper
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -60,7 +62,22 @@ class MainActivity : FlutterFragmentActivity() {
 
         // Schedule midnight 12 task if already not scheduled
         scheduleMidnightResetTask(this, true)
+
+        // Diagnostic only: records a blocked main thread after a freeze.
+        DebugTrace.append(this, "mindful-trace.txt", "MainActivity.onCreate")
+        DebugHangWatchdog.start(this)
+
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        DebugHangWatchdog.setForeground(true)
+    }
+
+    override fun onPause() {
+        DebugHangWatchdog.setForeground(false)
+        super.onPause()
     }
 
 
