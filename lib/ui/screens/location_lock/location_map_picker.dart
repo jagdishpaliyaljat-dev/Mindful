@@ -49,6 +49,9 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
   /// programmatic moves (like the initial layout) never silently set a place.
   bool _userMoved = false;
 
+  /// Set when a tile request fails, so the failure is visible on screen.
+  bool _tileError = false;
+
   @override
   void initState() {
     super.initState();
@@ -149,6 +152,13 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
                     urlTemplate:
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.mindful.android',
+                    errorTileCallback: (tile, error, stackTrace) {
+                      if (!mounted || _tileError) return;
+                      _tileError = true;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) setState(() {});
+                      });
+                    },
                   ),
                   CircleLayer(
                     circles: [
@@ -239,6 +249,26 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
                 ],
               ),
             ),
+
+            /// Visible tile failure instead of a silently blank map.
+            if (_tileError)
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 26,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.coral.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    "Couldn't load map tiles. Check your internet connection.",
+                    style: TextStyle(fontSize: 10.5, color: Colors.white),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

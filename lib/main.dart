@@ -29,6 +29,10 @@ Future<void> initBgExecutorService() async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  /// In profile builds Flutter renders a failed widget as a blank grey box,
+  /// which hides what actually broke. Show the exception and stack instead.
+  ErrorWidget.builder = (details) => _StartupErrorWidget(details);
+
   /// Initialize method channel and drift Database
   await MethodChannelService.instance.init();
   await DriftDbService.instance.init();
@@ -64,4 +68,31 @@ Future<void> main() async {
       child: MindfulApp(),
     ),
   );
+}
+
+/// Profile-safe replacement for Flutter's blank error box.
+class _StartupErrorWidget extends StatelessWidget {
+  const _StartupErrorWidget(this.details);
+
+  final FlutterErrorDetails details;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFF141120),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            "${details.exception}\n\n${details.stack ?? ""}",
+            style: const TextStyle(
+              color: Color(0xFFFF8A80),
+              fontSize: 10.5,
+              height: 1.45,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

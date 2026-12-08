@@ -453,7 +453,7 @@ class _LocationPickerCard extends StatelessWidget {
           ),
           8.vBox,
           StyledText(
-            "Drag or tap the map to move the pin to this place.",
+            "Drag or tap the map to move the pin to this place.  ·  v3",
             color: white.withValues(alpha: 0.55),
             fontSize: 10.5,
           ),
