@@ -8,18 +8,22 @@
  *
  */
 
+import 'dart:math' as math;
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mindful/config/app_themes.dart';
 import 'package:mindful/core/extensions/ext_num.dart';
 
 /// Interactive map used to pick the location of a saved place.
 ///
-/// The pin is fixed in the middle of the viewport: panning the map moves the
-/// selection, and [onChanged] is called with the new coordinates once the
-/// gesture ends.
+/// Deliberately built on top of plain `Image.network` tiles instead of a map
+/// package: the picker is a small widget inside a scrolling page, and a full
+/// map library is both heavier and less predictable there.
+///
+/// The pin is fixed in the middle of the viewport: panning or tapping the map
+/// moves the selection, and [onChanged] is called with the new coordinates.
 class LocationMapPicker extends StatefulWidget {
   const LocationMapPicker({
     super.key,
@@ -42,20 +46,18 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
   /// Used until a place (or the current location) is known.
   static const _fallbackCenter = LatLng(20.5937, 78.9629);
 
-  final MapController _mapController = MapController();
+  static const _tileSize = 256.0;
+  static const _minZoom = 3;
+  static const _maxZoom = 18;
+
   late LatLng _center;
-
-  /// Whether the camera moved because of a user action. Used so that
-  /// programmatic moves (like the initial layout) never silently set a place.
-  bool _userMoved = false;
-
-  /// Set when a tile request fails, so the failure is visible on screen.
-  bool _tileError = false;
+  late int _zoom;
 
   @override
   void initState() {
     super.initState();
     _center = _widgetCenter();
+    _zoom = widget.latitude != null && widget.longitude != null ? 15 : 5;
   }
 
   LatLng _widgetCenter() {
@@ -77,199 +79,302 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
     }
 
     _center = next;
-
-    /// Keep the map in sync when the coordinates change from outside the map
-    /// (e.g. the "use my current location" button). The camera does not exist
-    /// until the map has been laid out at least once.
-    try {
-      _mapController.move(next, _mapController.camera.zoom);
-    } catch (_) {}
   }
 
-  void _handlePositionChanged(MapCamera camera, bool hasGesture) {
-    if (hasGesture) _userMoved = true;
+  // ---------------------------------------------------------------- helpers
 
-    /// Only store the camera centre here. flutter_map can call this during
-    /// layout, and calling setState at that point would throw and blank the
-    /// whole screen. The widget is rebuilt when the gesture ends instead.
-    _center = camera.center;
+  double _worldSize() => _tileSize * math.pow(2, _zoom);
+
+  double _lngToX(double lng) => (lng + 180) / 360 * _worldSize();
+
+  double _latToY(double lat) {
+    final sinLat = math.sin(lat * math.pi / 180).clamp(-0.9999, 0.9999);
+    return (0.5 - math.log((1 + sinLat) / (1 - sinLat)) / (4 * math.pi)) *
+        _worldSize();
   }
 
-  void _handleMapEvent(MapEvent event) {
-    if (!_userMoved) return;
+  double _xToLng(double x) => x / _worldSize() * 360 - 180;
 
-    if (event is MapEventMoveEnd || event is MapEventFlingAnimationEnd) {
-      _userMoved = false;
-      setState(() {});
-      widget.onChanged(_center);
-    }
+  double _yToLat(double y) {
+    final n = math.pi - 2 * math.pi * y / _worldSize();
+    return 180 / math.pi * math.atan(0.5 * (math.exp(n) - math.exp(-n)));
   }
 
-  void _handleTap(TapPosition _, LatLng point) {
-    _userMoved = true;
-    try {
-      _mapController.move(point, _mapController.camera.zoom);
-    } catch (_) {}
-  }
+  /// Metres covered by one screen pixel at the current centre and zoom.
+  double _metersPerPixel() =>
+      156543.03392 *
+      math.cos(_center.latitude * math.pi / 180) /
+      math.pow(2, _zoom);
 
-  void _zoomBy(double delta) {
-    try {
-      final camera = _mapController.camera;
-      _mapController.move(
-        camera.center,
-        (camera.zoom + delta).clamp(3.0, 19.0),
+  void _panBy(double dx, double dy) {
+    // Dragging right moves the map content right, so the centre moves left.
+    final x = (_lngToX(_center.longitude) - dx) % _worldSize();
+    final y = (_latToY(_center.latitude) - dy).clamp(
+      0.0,
+      _worldSize() - 1,
+    );
+
+    setState(() {
+      _center = LatLng(
+        _yToLat(y),
+        _xToLng(x < 0 ? x + _worldSize() : x),
       );
-    } catch (_) {}
+    });
   }
+
+  void _selectPoint(Size size, Offset position) {
+    final x = _lngToX(_center.longitude) - size.width / 2 + position.dx;
+    final y = _latToY(_center.latitude) - size.height / 2 + position.dy;
+
+    setState(() {
+      _center = LatLng(
+        _yToLat(y.clamp(0.0, _worldSize() - 1)),
+        _xToLng(x % _worldSize()),
+      );
+    });
+
+    widget.onChanged(_center);
+  }
+
+  void _zoomBy(int delta) {
+    final next = (_zoom + delta).clamp(_minZoom, _maxZoom);
+    if (next == _zoom) return;
+    setState(() => _zoom = next);
+  }
+
+  // ------------------------------------------------------------------ build
 
   @override
   Widget build(BuildContext context) {
-    final hasLocation = widget.latitude != null && widget.longitude != null;
-
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
       child: SizedBox(
         height: 230,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: FlutterMap(
-                mapController: _mapController,
-                options: MapOptions(
-                  initialCenter: _center,
-                  initialZoom: hasLocation ? 15 : 5,
-                  minZoom: 3,
-                  maxZoom: 19,
-                  onPositionChanged: _handlePositionChanged,
-                  onMapEvent: _handleMapEvent,
-                  onTap: _handleTap,
-                  interactionOptions: const InteractionOptions(
-                    flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                  ),
-                ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final size = Size(constraints.maxWidth, constraints.maxHeight);
+
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanUpdate: (details) =>
+                  _panBy(details.delta.dx, details.delta.dy),
+              onPanEnd: (_) => widget.onChanged(_center),
+              onTapUp: (details) => _selectPoint(size, details.localPosition),
+              child: Stack(
                 children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.mindful.android',
-                    errorTileCallback: (tile, error, stackTrace) {
-                      if (!mounted || _tileError) return;
-                      _tileError = true;
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) setState(() {});
-                      });
-                    },
+                  Positioned.fill(
+                      child: _MapTiles(
+                    center: _center,
+                    zoom: _zoom,
+                    size: size,
+                    worldSize: _worldSize(),
+                    lngToX: _lngToX,
+                    latToY: _latToY,
+                  )),
+
+                  /// Geofence preview.
+                  Positioned.fill(
+                    child: IgnorePointer(
+                        child: _RadiusCircle(
+                      metersPerPixel: _metersPerPixel(),
+                      radiusMeters: widget.radiusMeters,
+                      size: size,
+                    )),
                   ),
-                  CircleLayer(
-                    circles: [
-                      CircleMarker(
-                        point: _center,
-                        radius: widget.radiusMeters.toDouble(),
-                        useRadiusInMeter: true,
-                        color: AppTheme.cyan.withValues(alpha: 0.16),
-                        borderColor: AppTheme.cyan.withValues(alpha: 0.8),
-                        borderStrokeWidth: 2,
+
+                  /// Fixed centre pin: the point under it is the place.
+                  IgnorePointer(
+                    child: Center(
+                      child: Transform.translate(
+                        offset: const Offset(0, -19),
+                        child: Icon(
+                          FluentIcons.location_20_filled,
+                          size: 38,
+                          color: AppTheme.pink,
+                          shadows: const [
+                            Shadow(color: Colors.black54, blurRadius: 8),
+                          ],
+                        ),
                       ),
-                    ],
+                    ),
+                  ),
+
+                  /// Live coordinates of the selected point.
+                  Positioned(
+                    left: 10,
+                    top: 10,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          "${_center.latitude.toStringAsFixed(5)}, "
+                          "${_center.longitude.toStringAsFixed(5)}",
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  /// OpenStreetMap attribution (required by the tile policy).
+                  Positioned(
+                    right: 6,
+                    bottom: 4,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          "© OpenStreetMap",
+                          style: TextStyle(fontSize: 9, color: Colors.white70),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  /// Zoom controls.
+                  Positioned(
+                    right: 8,
+                    bottom: 28,
+                    child: Column(
+                      children: [
+                        _ZoomButton(
+                          icon: FluentIcons.add_circle_20_filled,
+                          onTap: () => _zoomBy(1),
+                        ),
+                        6.vBox,
+                        _ZoomButton(
+                          icon: FluentIcons.subtract_circle_20_filled,
+                          onTap: () => _zoomBy(-1),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
 
-            /// Fixed centre pin: the point under it is the selected location.
-            IgnorePointer(
-              child: Center(
-                child: Transform.translate(
-                  offset: const Offset(0, -19),
-                  child: Icon(
-                    FluentIcons.location_20_filled,
-                    size: 38,
-                    color: AppTheme.pink,
-                    shadows: const [
-                      Shadow(color: Colors.black54, blurRadius: 8),
-                    ],
-                  ),
+/// The OpenStreetMap raster tiles covering the viewport.
+class _MapTiles extends StatelessWidget {
+  const _MapTiles({
+    required this.center,
+    required this.zoom,
+    required this.size,
+    required this.worldSize,
+    required this.lngToX,
+    required this.latToY,
+  });
+
+  final LatLng center;
+  final int zoom;
+  final Size size;
+  final double worldSize;
+  final double Function(double lng) lngToX;
+  final double Function(double lat) latToY;
+
+  @override
+  Widget build(BuildContext context) {
+    final tileCount = 1 << zoom;
+    final left = lngToX(center.longitude) - size.width / 2;
+    final top = latToY(center.latitude) - size.height / 2;
+
+    final firstX = (left / 256).floor();
+    final lastX = ((left + size.width) / 256).ceil();
+    final firstY = (top / 256).floor().clamp(0, tileCount - 1);
+    final lastY = ((top + size.height) / 256).ceil().clamp(0, tileCount - 1);
+
+    final tiles = <Widget>[];
+
+    for (var x = firstX; x <= lastX; x++) {
+      var wrappedX = x % tileCount;
+      if (wrappedX < 0) wrappedX += tileCount;
+
+      for (var y = firstY; y <= lastY; y++) {
+        final url = "https://tile.openstreetmap.org/$zoom/$wrappedX/$y.png";
+
+        tiles.add(
+          Positioned(
+            left: x * 256 - left,
+            top: y * 256 - top,
+            width: 256,
+            height: 256,
+            child: Image.network(
+              url,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.low,
+              loadingBuilder: (context, child, progress) => progress == null
+                  ? child
+                  : const ColoredBox(
+                      color: Color(0xFF10123A),
+                    ),
+              errorBuilder: (context, error, stackTrace) => const ColoredBox(
+                color: Color(0xFF161A2E),
+                child: Icon(
+                  FluentIcons.cloud_off_20_regular,
+                  size: 18,
+                  color: Color(0x33FFFFFF),
                 ),
               ),
             ),
+          ),
+        );
+      }
+    }
 
-            /// Live coordinates of the selected point.
-            Positioned(
-              left: 10,
-              top: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  "${_center.latitude.toStringAsFixed(5)}, ${_center.longitude.toStringAsFixed(5)}",
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
+    return Stack(children: tiles);
+  }
+}
 
-            /// OpenStreetMap attribution (required by the tile usage policy).
-            Positioned(
-              right: 6,
-              bottom: 4,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  "© OpenStreetMap",
-                  style: TextStyle(fontSize: 9, color: Colors.white70),
-                ),
-              ),
-            ),
+/// Geofence radius drawn around the pin.
+class _RadiusCircle extends StatelessWidget {
+  const _RadiusCircle({
+    required this.metersPerPixel,
+    required this.radiusMeters,
+    required this.size,
+  });
 
-            /// Zoom controls.
-            Positioned(
-              right: 8,
-              bottom: 28,
-              child: Column(
-                children: [
-                  _ZoomButton(
-                    icon: FluentIcons.add_circle_20_filled,
-                    onTap: () => _zoomBy(1),
-                  ),
-                  6.vBox,
-                  _ZoomButton(
-                    icon: FluentIcons.subtract_circle_20_filled,
-                    onTap: () => _zoomBy(-1),
-                  ),
-                ],
-              ),
-            ),
+  final double metersPerPixel;
+  final int radiusMeters;
+  final Size size;
 
-            /// Visible tile failure instead of a silently blank map.
-            if (_tileError)
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 26,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppTheme.coral.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text(
-                    "Couldn't load map tiles. Check your internet connection.",
-                    style: TextStyle(fontSize: 10.5, color: Colors.white),
-                  ),
-                ),
-              ),
-          ],
+  @override
+  Widget build(BuildContext context) {
+    final pixels = (radiusMeters / metersPerPixel).clamp(18.0, 240.0);
+
+    return Center(
+      child: Container(
+        width: pixels * 2,
+        height: pixels * 2,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppTheme.cyan.withValues(alpha: 0.16),
+          border: Border.all(
+            color: AppTheme.cyan.withValues(alpha: 0.8),
+            width: 2,
+          ),
         ),
       ),
     );
